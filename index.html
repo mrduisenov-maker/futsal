@@ -94,6 +94,7 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid 
 .team header{background:var(--tc);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:8px}
 .team header b{font-family:"Barlow Condensed",sans-serif;font-size:24px}
 .team header small{font-size:13px;opacity:.9;flex:1}
+.pl2 li{flex-wrap:wrap;row-gap:4px}.pl2 li>span:first-of-type{flex:1 1 calc(100% - 40px)}.pl2 .ovr{margin-left:32px}
 .team ol{margin:0;padding:8px 8px 10px 30px}
 .pbtn{font:inherit;background:none;border:1px solid transparent;border-radius:8px;padding:6px 8px;min-height:40px;color:var(--ink);text-align:left;width:100%;cursor:pointer}
 .pbtn:disabled{cursor:default;color:var(--ink);opacity:1}
@@ -140,6 +141,20 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid 
 .fix{font:inherit;font-size:13px;border:1px solid var(--line);background:none;color:var(--mute);border-radius:8px;min-width:58px;height:36px;cursor:pointer;flex:none;padding:0 6px;white-space:nowrap}
 .fix.on{color:#fff;background:var(--tc);border-color:var(--tc)}
 .pin{font-size:12px;color:var(--mute);margin-left:4px}
+.ovr{font-family:"Barlow Condensed",sans-serif;font-size:22px;min-width:40px;text-align:center;background:var(--court);color:#fff;border-radius:8px;padding:2px 6px;cursor:pointer;flex:none}
+.base{width:auto;min-height:36px;padding:4px 6px;font-size:14px;flex:none}
+.tovr{margin-left:auto;font-family:"Barlow Condensed",sans-serif;font-size:26px;background:rgba(0,0,0,.25);border-radius:8px;padding:0 8px}
+.stx{font-family:"Barlow Condensed",sans-serif;font-size:15px;color:var(--court);margin-left:6px;font-weight:700}
+.vsl{padding:0;min-height:36px}
+.wsel{border-color:var(--line)!important;margin-bottom:6px}
+.chk{display:flex;flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:16px;padding:8px 0;border-top:1px solid var(--line);margin:0}
+.chk input{width:22px;height:22px;min-height:0}
+.fcard{background:linear-gradient(160deg,#ffd96b,#c99a2e);color:#2a1d00;border-radius:16px;padding:16px;text-align:center}
+.fo{font-family:"Barlow Condensed",sans-serif;font-size:64px;line-height:1}
+.fn{font-family:"Barlow Condensed",sans-serif;font-size:28px;margin-bottom:8px}
+.fsk{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 8px}
+.fsk span{font-family:"Barlow Condensed",sans-serif;font-size:28px;line-height:1}
+.fsk small{font-size:12px;margin-bottom:6px}
 .snd{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
 .tgl{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;min-height:44px;padding:6px 14px;cursor:pointer}
 .tgl.on{background:var(--ok);border-color:var(--ok);color:#fff}
@@ -223,9 +238,10 @@ async function fireStore(cfg) {
 }
 
 /* ---------- состояние ---------- */
-let S = null, R = {c: null, g: null}, club = null, clubOk = false, role = null, stars = {}, starsOk = false;
+let S = null, R = {c: null, g: null}, club = null, clubOk = false, role = null;
+let players = [], plOk = false, votes = [], vOk = false, me = null, rtCache = null, ctab = 'games';
 let games = [], game = null, gameOk = false, signups = [], sigOk = false, tab = null, unsubs = [], sel = null;
-let fixes = {}, sounds = {}, prevT = null, recBuf = {}, wake = null, autoStartTried = null;
+let sounds = {}, prevT = null, recBuf = {}, wake = null, autoStartTried = null;
 let drafts = {}, showNew = false, showPins = false, showSet = false, autoTried = null, audio = null, lastRem = null;
 const gPath = () => `clubs/${R.c}/games/${R.g}`;
 const isAdmin = () => role === 'admin';
@@ -253,23 +269,61 @@ function makeMatches(g, n) {
   const cnt = Math.max(1, Math.floor(g.dur * 60 / slotS(g, n)));
   return Array.from({length: cnt}, (_, i) => { const [a, b] = pairAt(n, i); return {id: rid(), a, b, st: 'wait', goals: []}; });
 }
-function deal(players, n, st, fx) {
-  fx = fx || {};
+/* ---------- рейтинг ---------- */
+const SK = ['Скорость', 'Удар', 'Пас', 'Дриблинг', 'Защита', 'Выносливость'];
+const plById = id => players.find(x => x.id === id);
+function getRT() {
+  if (rtCache) return rtCache;
+  const acc = {};
+  for (const v of votes) {
+    if (!Array.isArray(v.s) || v.s.length !== 6 || !v.pid) continue;
+    const a = acc[v.pid] || (acc[v.pid] = {n: 0, sum: [0, 0, 0, 0, 0, 0]});
+    a.n++; v.s.forEach((x, i) => { a.sum[i] += Math.max(1, Math.min(10, +x || 1)); });
+  }
+  const out = {};
+  for (const p of players) {
+    const a = acc[p.id];
+    if (a && a.n) {
+      const sk = a.sum.map(x => x / a.n), avg = sk.reduce((x, y) => x + y, 0) / 6;
+      const b = +p.base || 0, mix = b ? (avg * a.n + b * 2) / (a.n + 2) : avg; /* стартовая оценка = 2 голоса */
+      out[p.id] = {ovr: Math.round(mix * 10), sk, n: a.n};
+    }
+    else out[p.id] = {ovr: Math.round((+p.base || 5) * 10), sk: null, n: 0};
+  }
+  return (rtCache = out);
+}
+const ovrOf = pid => (getRT()[pid] || {ovr: 50}).ovr;
+const teamOvr = t => t.p.length ? Math.round(t.p.reduce((a, p) => a + ovrOf(p.id), 0) / t.p.length) : 0;
+function deal(list, n) {
   const sh = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const lv = p => st[key(p.name)] || 0;
   const T = Array.from({length: n}, (_, i) => ({n: TEAM[i].n, c: TEAM[i].c, p: [], w: 0}));
-  const fixT = p => { const v = fx[key(p.name)]; return v != null && v < n ? v : null; };
-  for (const p of players) { const t = fixT(p); if (t != null) { T[t].p.push({id: p.id, name: p.name}); T[t].w += [1, 2, 3][lv(p)]; } }
-  const order = [2, 1, 0].flatMap(s => sh(players.filter(p => fixT(p) == null && lv(p) === s)));
+  const fixT = p => { const P = plById(p.id), v = P ? P.fix : null; return v != null && v >= 0 && v < n ? v : null; };
+  for (const p of list) { const t = fixT(p); if (t != null) { T[t].p.push({id: p.id, name: p.name}); T[t].w += ovrOf(p.id); } }
+  const order = list.filter(p => fixT(p) == null).map(p => ({p, k: ovrOf(p.id) + Math.random() * 6 - 3})).sort((a, b) => b.k - a.k).map(x => x.p);
   for (const p of order) {
     const minC = Math.min(...T.map(t => t.p.length));
     const c = T.filter(t => t.p.length === minC);
     const minW = Math.min(...c.map(t => t.w));
     const best = sh(c.filter(t => t.w === minW))[0];
     best.p.push({id: p.id, name: p.name});
-    best.w += [1, 2, 3][lv(p)];
+    best.w += ovrOf(p.id);
   }
-  return T.map(t => ({n: t.n, c: t.c, p: t.p}));
+  /* доводка: меняем игроков местами, пока средние рейтинги команд сближаются */
+  const avg = t => t.p.length ? t.p.reduce((a, x) => a + ovrOf(x.id), 0) / t.p.length : 0;
+  const spread = () => { const a = T.map(avg), m = a.reduce((x, y) => x + y, 0) / a.length; return a.reduce((x, y) => x + (y - m) ** 2, 0); };
+  const free = (t, x) => fixT(x) == null;
+  for (let pass = 0, better = true; better && pass < 60; pass++) {
+    better = false; let cur = spread();
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++)
+      for (let a = 0; a < T[i].p.length; a++) for (let b = 0; b < T[j].p.length; b++) {
+        const x = T[i].p[a], y = T[j].p[b];
+        if (!free(T[i], x) || !free(T[j], y) || ovrOf(x.id) === ovrOf(y.id)) continue;
+        T[i].p[a] = y; T[j].p[b] = x;
+        const nw = spread();
+        if (nw < cur - 0.01) { cur = nw; better = true; } else { T[i].p[a] = x; T[j].p[b] = y; }
+      }
+  }
+  return T.map(t => ({n: t.n, c: t.c, p: sh(t.p)}));
 }
 const cnt = (m, s) => (m.goals || []).filter(x => x.tm === s).length;
 function table(g) {
@@ -309,13 +363,15 @@ function route() {
   unsubs.forEach(u => { try { u(); } catch (e) {} }); unsubs = [];
   const h = new URLSearchParams(location.hash.slice(1));
   R = {c: h.get('c'), g: h.get('g')};
-  club = null; clubOk = false; role = null; stars = {}; starsOk = false; games = []; game = null; gameOk = false;
-  signups = []; sigOk = false; sel = null; tab = null; autoTried = null; fixes = {}; prevT = null; autoStartTried = null; showNew = showPins = showSet = false;
+  club = null; clubOk = false; role = null; players = []; plOk = false; votes = []; vOk = false; me = null; rtCache = null; games = []; game = null; gameOk = false;
+  signups = []; sigOk = false; sel = null; tab = null; autoTried = null; prevT = null; autoStartTried = null; showNew = showPins = showSet = false;
   if (R.c) {
     const c = `clubs/${R.c}`;
     unsubs.push(S.watchDoc(c, d => { club = d; clubOk = true; if (d) rememberClub(R.c, d.name); render(); }));
     unsubs.push(S.watchDoc(`${c}/members/${S.uid}`, d => { role = d ? d.role : null; render(); }));
-    unsubs.push(S.watchDoc(`${c}/meta/stars`, d => { stars = (d && d.map) || {}; fixes = (d && d.fix) || {}; starsOk = true; render(); }));
+    unsubs.push(S.watchCol(`${c}/players`, l => { players = l.sort((a, b) => a.name.localeCompare(b.name, 'ru')); plOk = true; rtCache = null; render(); }));
+    unsubs.push(S.watchCol(`${c}/votes`, l => { votes = l; vOk = true; rtCache = null; render(); }));
+    unsubs.push(S.watchDoc(`${c}/who/${S.uid}`, d => { me = d && d.pid ? d.pid : null; render(); }));
     unsubs.push(S.watchCol(`${c}/sounds`, l => { sounds = {}; l.forEach(x => { sounds[x.id] = x; }); render(); }));
     if (R.g) {
       unsubs.push(S.watchDoc(gPath(), d => { const old = game; game = d; gameOk = true; onGame(old, d); render(); }));
@@ -356,14 +412,16 @@ function paint() {
 function roleBar() {
   const w = document.getElementById('who');
   if (!R.c || !club) { w.innerHTML = ''; return; }
-  w.innerHTML = role ? `<span class="badge">${role === 'admin' ? 'Админ' : 'Ведёт счёт'}</span><button class="lnk light" data-a="logout">выйти</button>`
-    : `<button class="btn light sm" data-a="pin">Ввести PIN</button>`;
+  const P = me && plById(me);
+  w.innerHTML = (P ? `<button class="lnk light" data-a="whoami" title="Сменить">${esc(P.name.split(' ')[0])}</button>` : '')
+    + (role ? `<span class="badge">${role === 'admin' ? 'Админ' : 'Ведёт счёт'}</span><button class="lnk light" data-a="logout">выйти</button>`
+    : `<button class="btn light sm" data-a="pin">PIN</button>`);
 }
 function vHome() {
   const my = ls.get('futsal-clubs', []);
   return `<section class="hero"><h1>Турниры по футзалу</h1><p>Игроки записываются по ссылке, за час до игры сайт сам делит команды. Расписание, таймер, голы и таблица — в одном месте.</p></section>
   ${my.length ? `<section class="card"><h2>Мои клубы</h2>${my.map(x => `<a class="li" href="#c=${esc(eu(x.id))}"><span><b>${esc(x.name)}</b></span>→</a>`).join('')}</section>` : ''}
-  <section class="card"><h2>Создать клуб</h2><p class="mute small">Клуб — это ваша компания. В нём будут все игры и звёзды игроков.</p>
+  <section class="card"><h2>Создать клуб</h2><p class="mute small">Клуб — это ваша компания. В нём будут все игры, игроки и их рейтинг.</p>
   <label>Название<input id="cn" maxlength="40" value="${val('cn', '')}" placeholder="Например: Футзал по четвергам"></label>
   <div class="two"><label>PIN админа (только вы)<input id="cpa" inputmode="numeric" maxlength="8" value="${val('cpa', '')}" placeholder="4–8 цифр"></label>
   <label>PIN игры (для счёта)<input id="cps" inputmode="numeric" maxlength="8" value="${val('cps', '')}" placeholder="4–8 цифр"></label></div>
@@ -371,16 +429,47 @@ function vHome() {
   <button class="btn big" data-a="mkclub">Создать клуб</button></section>`;
 }
 function vClub() {
+  const T = [['games', 'Игры'], ['vote', 'Оценки'], ['players', 'Игроки', players.length]];
+  return `<section class="hero"><h1>${esc(club.name)}</h1><p style="color:#d6e0ff">Ссылку на клуб можно закрепить в группе: там всегда видны ближайшие игры.</p>
+  <div class="row"><button class="btn light" data-a="copy" data-u="${esc(clubUrl())}">Скопировать ссылку</button>${isAdmin() && ctab === 'games' ? `<button class="btn" data-a="newg">${showNew ? 'Скрыть' : '+ Новая игра'}</button>` : ''}</div>
+  ${showNew && isAdmin() && ctab === 'games' ? gameForm('ng', null) : ''}</section>
+  <nav class="tabs" style="grid-template-columns:repeat(3,minmax(0,1fr))">${T.map(([k, t, c]) => `<button class="${ctab === k ? 'on' : ''}" data-a="ctab" data-t="${k}">${t}${c != null ? ` <small>${c}</small>` : ''}</button>`).join('')}</nav>
+  ${ctab === 'vote' ? vVote() : ctab === 'players' ? vPlayers() : vGamesList()}`;
+}
+function vGamesList() {
   const now = Date.now(), cut = now - 4 * 3600e3;
   const up = games.filter(g => g.start >= cut).sort((a, b) => a.start - b.start);
   const past = games.filter(g => g.start < cut).sort((a, b) => b.start - a.start);
   const row = g => `<a class="li" href="#c=${esc(eu(R.c))}&g=${esc(eu(g.id))}"><b class="tm">${fmtT(g.start)}</b><span><b>${esc(g.title || 'Футзал')}</b><small>${esc(fmtD(g.start))}${g.place ? ' · ' + esc(g.place) : ''}</small></span><span class="tag ${g.status === 'drawn' ? 'drawn' : 'reg'}">${g.status === 'drawn' ? 'команды готовы' : 'идёт запись'}</span></a>`;
-  return `<section class="hero"><h1>${esc(club.name)}</h1><p class="mute" style="color:#d6e0ff">Ссылку на клуб можно закрепить в группе: там всегда видны ближайшие игры.</p>
-  <div class="row"><button class="btn light" data-a="copy" data-u="${esc(clubUrl())}">Скопировать ссылку</button>${isAdmin() ? `<button class="btn" data-a="newg">${showNew ? 'Скрыть' : '+ Новая игра'}</button>` : ''}</div>
-  ${showNew && isAdmin() ? gameForm('ng', null) : ''}</section>
-  <section class="card"><h2>Ближайшие игры</h2>${up.length ? up.map(row).join('') : `<p class="mute">Пока нет игр.${isAdmin() ? ' Нажмите «Новая игра».' : ''}</p>`}</section>
+  return `${voteNudge()}<section class="card"><h2>Ближайшие игры</h2>${up.length ? up.map(row).join('') : `<p class="mute">Пока нет игр.${isAdmin() ? ' Нажмите «Новая игра».' : ''}</p>`}</section>
   ${past.length ? `<section class="card"><h2>Прошедшие</h2>${past.slice(0, 20).map(row).join('')}</section>` : ''}
   ${isAdmin() ? recCard() + pinsCard() : `<p class="mute small">Чтобы создавать игры или вести счёт, нажмите «Ввести PIN» вверху.</p>`}`;
+}
+const myVote = pid => votes.find(v => v.id === S.uid + '_' + pid);
+function voteNudge() {
+  if (!me || !plOk) return '';
+  const left = players.filter(p => p.id !== me && !myVote(p.id)).length;
+  return left ? `<section class="card snd"><span>Оцените игроков: <b>осталось ${left}</b>. Так команды будут ровнее.</span><button class="btn sm" data-a="govote">Оценить</button></section>` : '';
+}
+function whoCard() {
+  return `<section class="card"><h2>Кто вы?</h2><p class="mute small">Выберите себя из списка один раз — телефон запомнит.</p><button class="btn big" data-a="whoami">Выбрать себя</button></section>`;
+}
+function vVote() {
+  if (!me) return whoCard();
+  const list = players.filter(p => p.id !== me), done = list.filter(p => myVote(p.id)).length;
+  return `<section class="card"><h2>Оценки игроков</h2><p class="mute small">Вы: <b>${esc((plById(me) || {}).name || '?')}</b>. Оцените каждого по 6 навыкам от 1 до 10. Голоса анонимные: никто не видит, кто сколько поставил. Себя оценить нельзя. Оценку можно поменять.</p>
+  <p><b>Оценено ${done} из ${list.length}</b></p>
+  ${list.length ? `<ol class="plist">${list.map(p => `<li><span>${esc(p.name)}</span>${myVote(p.id) ? '<span class="okt small">✓ оценён</span>' : '<span class="tag reg">нет оценки</span>'}<button class="btn ghost sm" data-a="vote" data-id="${esc(p.id)}">${myVote(p.id) ? 'Изменить' : 'Оценить'}</button></li>`).join('')}</ol>` : '<p class="mute">Пока в клубе нет других игроков.</p>'}</section>`;
+}
+function vPlayers() {
+  const adm = isAdmin(), RT = getRT();
+  return `<section class="card"><h2>Игроки клуба: ${players.length}</h2>
+  ${adm ? `<div class="add"><input id="anp" maxlength="40" value="${val('anp', '')}" placeholder="Имя и фамилия нового игрока"><button class="btn" data-a="addpl">Добавить</button></div>
+  <p class="mute small">Рейтинг видите только вы. Он считается по голосам. Пока голосов нет, берётся стартовая оценка («старт»). «закреп.» — игрок всегда попадает в эту команду.</p>` : '<p class="mute small">Новые игроки добавляются сами, когда выбирают «Меня нет в списке».</p>'}
+  ${players.length ? `<ol class="plist ${adm ? 'pl2' : ''}">${players.map(p => { const r = RT[p.id]; return `<li><span>${esc(p.name)}${p.id === me ? ' <small class="mute">(вы)</small>' : ''}${adm ? ` <small class="mute">· ${r.n ? r.n + ' гол.' : 'нет голосов'}</small>` : ''}</span>
+    ${adm ? `<b class="ovr" data-a="card" data-id="${esc(p.id)}">${r.ovr}</b>
+    <select class="base" data-base="${esc(p.id)}" aria-label="Стартовая оценка">${['', 3, 4, 5, 6, 7, 8, 9].map(x => `<option value="${x}"${String(p.base ?? '') === String(x) ? ' selected' : ''}>${x === '' ? 'старт' : 'старт ' + x}</option>`).join('')}</select>
+    ${fixBtn(p)}<button class="x" data-a="delpl" data-id="${esc(p.id)}" aria-label="Удалить">×</button>` : ''}</li>`; }).join('')}</ol>` : '<p class="mute">Пока пусто.</p>'}</section>`;
 }
 function gameForm(p, g) {
   const d = g || {title: 'Футзал', place: '', start: nextEvening(), dur: 120, gm: 0, chs: 60, tc: 0};
@@ -416,23 +505,23 @@ function vGame() {
   <nav class="tabs">${T.map(([k, t, c]) => `<button class="${tab === k ? 'on' : ''}" data-a="tab" data-t="${k}">${t}${c != null ? ` <small>${c}</small>` : ''}</button>`).join('')}</nav>
   ${tab === 'reg' ? vReg() : tab === 'teams' ? vTeams() : tab === 'games' ? vGames() : vTable()}`;
 }
-const fixBtn = name => { const v = fixes[key(name)]; const t = v != null ? TEAM[v] : null;
-  return `<button class="fix ${t ? 'on' : ''}" style="--tc:${t ? t.c : '#888888'}" data-a="fix" data-n="${esc(name)}" aria-label="Закрепить за командой">${t ? esc(t.n.slice(0, 4)) + '.' : 'закреп.'}</button>`; };
-const starTxt = name => { const n = stars[key(name)] || 0; return n ? `<span class="stx">${'★'.repeat(n)}</span>` : ''; };
-const starBtn = name => { const n = stars[key(name)] || 0; return `<button class="star s${n}" data-a="star" data-n="${esc(name)}" aria-label="Звёзды">${n ? '★'.repeat(n) : '☆'}</button>`; };
+const fixBtn = p => { const v = p.fix; const t = v != null && v >= 0 ? TEAM[v] : null;
+  return `<button class="fix ${t ? 'on' : ''}" style="--tc:${t ? t.c : '#888888'}" data-a="fix" data-id="${esc(p.id)}" aria-label="Закрепить за командой">${t ? esc(t.n.slice(0, 4)) + '.' : 'закреп.'}</button>`; };
+const ovrTxt = pid => `<span class="stx">${ovrOf(pid)}</span>`;
 function vReg() {
-  const g = game, mine = signups.find(s => s.id === S.uid), open = g.status === 'reg', k = g.tc || autoTC(signups.length);
-  return `<section class="card">
-  ${open ? (mine
-    ? `<p class="okt">Вы записаны как <b>${esc(mine.name)}</b></p><button class="btn ghost" data-a="unsign" data-id="${esc(S.uid)}">Не приду</button>`
-    : `<label>Ваше имя<input id="nm" maxlength="40" autocomplete="name" value="${val('nm', ls.get('futsal-name', ''))}" placeholder="Имя и фамилия"></label><button class="btn big" data-a="sign">Я иду</button>`)
+  const g = game, mine = me && signups.find(s => s.id === me), open = g.status === 'reg', k = g.tc || autoTC(signups.length), adm = isAdmin();
+  return `${voteNudge()}<section class="card">
+  ${!me ? `<p><b>Кто вы?</b> Выберите себя из списка, чтобы записаться.</p><button class="btn big" data-a="whoami">Выбрать себя</button>`
+    : open ? (mine
+    ? `<p class="okt">Вы записаны: <b>${esc(mine.name)}</b></p><button class="btn ghost" data-a="unsign" data-id="${esc(me)}">Не приду</button>`
+    : `<p>Вы: <b>${esc((plById(me) || {}).name || '')}</b></p><button class="btn big" data-a="sign">Я иду</button>`)
     : `<p>Запись закрыта: команды уже поделены. Если пришли позже — скажите админу.</p>`}
-  ${isAdmin() ? `<div class="add"><input id="an" maxlength="40" value="${val('an', '')}" placeholder="Добавить игрока вручную"><button class="btn" data-a="addp">Добавить</button></div>` : ''}
+  ${adm ? `<div class="row"><button class="btn ghost" data-a="pickmany">Отметить игроков из списка</button></div>
+  <div class="add"><input id="an" maxlength="40" value="${val('an', '')}" placeholder="Новый игрок (его нет в базе)"><button class="btn" data-a="addp">Добавить</button></div>` : ''}
   </section>
   <section class="card"><h2>Записались: ${signups.length}</h2>
-  <p class="mute small">${signups.length >= 4 ? `Будет команд: ${k}${g.tc ? '' : ' (авто)'}` : 'Нужно хотя бы 4 игрока'}${isAdmin() ? ' · звёзды видите только вы' : ''}</p>
-  ${signups.length ? `<ol class="plist">${signups.map(s => `<li><span>${esc(s.name)}${s.id === S.uid ? ' <small class="mute">(вы)</small>' : ''}</span>${isAdmin() ? fixBtn(s.name) + starBtn(s.name) : ''}${(s.id === S.uid && open) || isAdmin() ? `<button class="x" data-a="unsign" data-id="${esc(s.id)}" aria-label="Убрать">×</button>` : ''}</li>`).join('')}</ol>` : '<p class="mute">Пока никто не записался. Отправьте ссылку в группу.</p>'}
-  ${isAdmin() ? '<p class="mute small">☆ — уровень: один раз ★, два раза ★★, третий раз убрать. Сильные разойдутся по разным командам.<br>«закреп.» — закрепить игрока за командой: нажимайте, пока не появится нужный цвет. Закреплённые всегда идут в свою команду, остальные по жребию. Всё это сохраняется для следующих игр.</p>' : ''}</section>`;
+  <p class="mute small">${signups.length >= 4 ? `Будет команд: ${k}${g.tc ? '' : ' (авто)'}` : 'Нужно хотя бы 4 игрока'}${adm ? ' · рейтинг видите только вы' : ''}</p>
+  ${signups.length ? `<ol class="plist">${signups.map(s => `<li><span>${esc(s.name)}${s.id === me ? ' <small class="mute">(вы)</small>' : ''}</span>${adm ? ovrTxt(s.id) : ''}${(s.id === me && open) || adm ? `<button class="x" data-a="unsign" data-id="${esc(s.id)}" aria-label="Убрать">×</button>` : ''}</li>`).join('')}</ol>` : '<p class="mute">Пока никто не записался. Отправьте ссылку в группу.</p>'}</section>`;
 }
 function vTeams() {
   const g = game, teams = g.teams || [], adm = isAdmin(), tc = g.tc || 0;
@@ -441,9 +530,10 @@ function vTeams() {
   const chips = adm ? `<div class="row"><span class="mute small">Команд:</span>${[[0, 'авто'], [2, '2'], [3, '3'], [4, '4']].map(([v, t]) => `<button class="chip ${tc === v ? 'on' : ''}" data-a="tc" data-v="${v}">${t}</button>`).join('')}</div>` : '';
   if (!teams.length) return `<section class="card"><p>Команды появятся после жеребьёвки — в <b>${fmtT(g.drawAt)}</b>, за час до игры.</p>${adm ? `${chips}<button class="btn big" data-a="draw">Жеребьёвка сейчас</button>` : ''}</section>`;
   const isSel = (t, i) => sel && sel.t === t && sel.i === i;
-  return `<div class="teams">${teams.map((t, ti) => `<section class="team" style="--tc:${safeColor(t.c)}"><header><b>${esc(t.n)}</b><small>${t.p.length} игр.</small>${adm && sel && sel.t !== ti ? `<button class="chip" data-a="moveto" data-t="${ti}">сюда</button>` : ''}</header>
-    <ol>${t.p.map((p, i) => `<li class="pl"><button class="pbtn ${isSel(ti, i) ? 'sel' : ''}" ${adm ? `data-a="pick" data-t="${ti}" data-i="${i}"` : 'disabled'}>${esc(p.name)}${adm ? starTxt(p.name) + (fixes[key(p.name)] === ti ? '<span class="pin">закреп.</span>' : '') : ''}</button></li>`).join('')}</ol></section>`).join('')}</div>
-  ${free.length ? `<section class="card"><h2>Без команды</h2><p class="mute small">Записались после жеребьёвки.${adm ? ' Нажмите на игрока, потом «сюда» у нужной команды.' : ''}</p><div class="row">${free.map(s => `<button class="pbtn ${sel && sel.u === s.id ? 'sel' : ''}" ${adm ? `data-a="pickf" data-id="${esc(s.id)}"` : 'disabled'}>${esc(s.name)}${adm ? starTxt(s.name) : ''}</button>`).join('')}</div></section>` : ''}
+  return `<div class="teams">${teams.map((t, ti) => `<section class="team" style="--tc:${safeColor(t.c)}"><header><b>${esc(t.n)}</b><span class="tovr">${teamOvr(t)}</span>${adm && sel && sel.t !== ti ? `<button class="chip" data-a="moveto" data-t="${ti}">сюда</button>` : ''}</header>
+    <ol>${t.p.map((p, i) => `<li class="pl"><button class="pbtn ${isSel(ti, i) ? 'sel' : ''}" ${adm ? `data-a="pick" data-t="${ti}" data-i="${i}"` : 'disabled'}>${esc(p.name)}${adm ? ovrTxt(p.id) + ((plById(p.id) || {}).fix === ti ? '<span class="pin">закреп.</span>' : '') : ''}</button></li>`).join('')}</ol></section>`).join('')}</div>
+  ${free.length ? `<section class="card"><h2>Без команды</h2><p class="mute small">Записались после жеребьёвки.${adm ? ' Нажмите на игрока, потом «сюда» у нужной команды.' : ''}</p><div class="row">${free.map(s => `<button class="pbtn ${sel && sel.u === s.id ? 'sel' : ''}" ${adm ? `data-a="pickf" data-id="${esc(s.id)}"` : 'disabled'}>${esc(s.name)}${adm ? ovrTxt(s.id) : ''}</button>`).join('')}</div></section>` : ''}
+  <p class="mute small" style="text-align:center">Число в углу — средний рейтинг команды. Чем ближе числа, тем ровнее команды.</p>
   <section class="card">${adm ? `<p class="mute small">Чтобы поменять двух игроков местами, нажмите на одного, потом на другого.</p>${sel && sel.t != null ? '<button class="btn ghost sm" data-a="rmp">Убрать из команды</button>' : ''}${chips}` : ''}
   <div class="row">${adm ? '<button class="btn ghost" data-a="redraw">Перебросить заново</button>' : ''}<button class="btn ghost" data-a="anim">Показать жеребьёвку</button></div></section>`;
 }
@@ -727,6 +817,65 @@ function uploadRec(inp) {
   rd.readAsDataURL(f);
 }
 
+/* ---------- окна: кто вы, оценка, карточка, отметить ---------- */
+const stripId = o => { const c = {...o}; delete c.id; Object.keys(c).forEach(k => { if (c[k] === undefined) delete c[k]; }); return c; };
+function whoModal() {
+  modal(`<h2>Кто вы?</h2><p class="mute small">Выберите себя. Телефон запомнит, выбирать нужно один раз.</p>
+  <input id="whoq" placeholder="Поиск по имени" autocomplete="off">
+  <div id="wholist" style="max-height:45vh;overflow:auto;margin-top:8px">${players.map(p => `<button class="pbtn wsel" data-m="pick:${esc(p.id)}" data-n="${esc(key(p.name))}">${esc(p.name)}</button>`).join('') || '<p class="mute">В клубе пока нет игроков.</p>'}</div>
+  <p class="small" style="margin-top:12px"><b>Меня нет в списке:</b></p>
+  <div class="add" style="margin-top:4px"><input id="whonew" maxlength="40" placeholder="Имя и фамилия"><button class="btn" data-m="new">Это я</button></div>
+  <div class="row"><button class="btn ghost" data-m="0">Отмена</button></div>`, async v => {
+    try {
+      if (!v || v === '0') return;
+      let pid = null;
+      if (v.startsWith('pick:')) pid = v.slice(5);
+      else if (v === 'new') {
+        const nm = (document.getElementById('whonew').value || '').trim().slice(0, 40);
+        if (!nm) return toast('Впишите имя');
+        const ex = players.find(x => key(x.name) === key(nm));
+        if (ex) pid = ex.id; else { pid = rid(); await S.set(`clubs/${R.c}/players/${pid}`, {name: nm, at: Date.now()}); }
+      }
+      if (!pid) return;
+      await S.set(`clubs/${R.c}/who/${S.uid}`, {pid, at: Date.now()});
+      toast('Готово, вы: ' + ((plById(pid) || {}).name || ''));
+    } catch (e) { console.warn(e); toast('Не получилось. Проверьте интернет.'); }
+  });
+}
+function voteModal(pid) {
+  const P = plById(pid); if (!P) return;
+  if (!me) return whoModal();
+  if (pid === me) return toast('Себя оценить нельзя');
+  const old = myVote(pid), cur = old && Array.isArray(old.s) ? old.s : [5, 5, 5, 5, 5, 5];
+  modal(`<h2>${esc(P.name)}</h2><p class="mute small">1 — слабо, 10 — очень сильно. Голос анонимный.</p>
+  ${SK.map((k, i) => `<label style="margin-bottom:6px">${k}: <b id="vl${i}">${cur[i]}</b><input class="vsl" data-i="${i}" type="range" min="1" max="10" step="1" value="${cur[i]}"></label>`).join('')}
+  <div class="row"><button class="btn" data-m="ok">Сохранить</button><button class="btn ghost" data-m="0">Отмена</button></div>`, async v => {
+    if (v == null || v === '0') return;
+    const sc = [...document.querySelectorAll('#mbox .vsl')].map(x => Math.max(1, Math.min(10, Math.round(+x.value) || 5)));
+    if (sc.length !== 6) return;
+    try { await S.set(`clubs/${R.c}/votes/${S.uid}_${pid}`, {pid, s: sc, at: Date.now()}); toast('Оценка сохранена'); }
+    catch (e) { console.warn(e); toast('Не получилось сохранить оценку'); }
+  });
+}
+function cardModal(pid) {
+  const P = plById(pid), r = getRT()[pid]; if (!P || !r) return;
+  modal(`<div class="fcard"><div class="fo">${r.ovr}</div><div class="fn">${esc(P.name)}</div>
+  ${r.sk ? `<div class="fsk">${SK.map((k, i) => `<span>${Math.round(r.sk[i] * 10)}</span><small>${k}</small>`).join('')}</div><p class="small">Голосов: ${r.n}</p>` : `<p class="small">Голосов пока нет. Рейтинг взят из стартовой оценки.</p>`}</div>
+  <div class="row"><button class="btn" data-m="0">Закрыть</button></div>`, () => {});
+}
+function pickManyModal() {
+  const inG = new Set(signups.map(s => s.id)), list = players.filter(p => !inG.has(p.id));
+  if (!list.length) return toast('Все игроки из базы уже записаны');
+  modal(`<h2>Кто придёт?</h2><p class="mute small">Отметьте игроков из базы клуба.</p>
+  <div style="max-height:50vh;overflow:auto">${list.map(p => `<label class="chk"><input type="checkbox" class="pm" value="${esc(p.id)}"> ${esc(p.name)}</label>`).join('')}</div>
+  <div class="row"><button class="btn" data-m="ok">Записать отмеченных</button><button class="btn ghost" data-m="0">Отмена</button></div>`, async v => {
+    if (v == null || v === '0') return;
+    const ids = [...document.querySelectorAll('#mbox .pm:checked')].map(x => x.value);
+    try { for (const id of ids) { const P = plById(id); if (P) await S.set(`${gPath()}/signups/${id}`, {name: P.name, at: Date.now()}); } toast(`Записано: ${ids.length}`); }
+    catch (e) { console.warn(e); toast('Не получилось. Нужен PIN админа.'); }
+  });
+}
+
 /* ---------- действия ---------- */
 const mut = fn => S.tx(gPath(), g => { if (!g) return null; const c = JSON.parse(JSON.stringify(g)); return fn(c) === false ? null : c; });
 const findM = (g, id) => (g.matches || []).find(m => m.id === id);
@@ -745,7 +894,7 @@ async function doDraw(auto) {
   const r = await S.tx(gPath(), g => {
     if (!g || (auto && g.status !== 'reg')) return null;
     const n = Math.max(2, Math.min(g.tc || autoTC(pl.length), 4, Math.floor(pl.length / 2)));
-    return {...g, teams: deal(pl, n, stars, fixes), matches: makeMatches(g, n), status: 'drawn', drawnAt: Date.now(), ...(auto ? {} : {timer: null})};
+    return {...g, teams: deal(pl, n), matches: makeMatches(g, n), status: 'drawn', drawnAt: Date.now(), ...(auto ? {} : {timer: null})};
   });
   if (r) { tab = 'teams'; sel = null; ls.set('futsal-seen-' + R.g, 0); paint(); }
 }
@@ -790,34 +939,43 @@ async function act(a, d) {
     case 'pin': return pinModal();
     case 'logout': await S.del(`clubs/${R.c}/members/${S.uid}`); return toast('Вы вышли из режима PIN');
     case 'sign': {
-      const nm = String(drafts.nm ?? ls.get('futsal-name', '')).trim().slice(0, 40);
-      if (!nm) return toast('Впишите имя');
-      if (signups.some(s => key(s.name) === key(nm) && s.id !== S.uid)) return toast('Такое имя уже есть — добавьте фамилию');
-      ls.set('futsal-name', nm);
-      await S.set(`${gPath()}/signups/${S.uid}`, {name: nm, at: Date.now()});
+      if (!me) return whoModal();
+      const P = plById(me); if (!P) return whoModal();
+      await S.set(`${gPath()}/signups/${me}`, {name: P.name, at: Date.now()});
       return toast('Записал! До встречи на поле');
     }
     case 'addp': {
       const nm = (drafts.an || '').trim().slice(0, 40); if (!nm) return toast('Впишите имя игрока');
-      if (signups.some(s => key(s.name) === key(nm))) return toast('Такой игрок уже есть');
-      await S.set(`${gPath()}/signups/${rid()}`, {name: nm, at: Date.now()});
+      let P = players.find(x => key(x.name) === key(nm));
+      if (!P) { P = {id: rid(), name: nm}; await S.set(`clubs/${R.c}/players/${P.id}`, {name: nm, at: Date.now()}); }
+      if (signups.some(s => s.id === P.id)) return toast('Он уже записан');
+      await S.set(`${gPath()}/signups/${P.id}`, {name: P.name, at: Date.now()});
       drafts.an = ''; return paint();
     }
-    case 'unsign':
-      if (d.id !== S.uid && !(await ask('Убрать игрока из списка?', 'Убрать'))) return;
-      return S.del(`${gPath()}/signups/${d.id}`);
-    case 'star': {
-      const k = key(d.n), m = {...stars}, v = ((m[k] || 0) + 1) % 3;
-      if (v) m[k] = v; else delete m[k];
-      stars = m; paint();
-      return S.set(`clubs/${R.c}/meta/stars`, {map: m, fix: fixes});
+    case 'pickmany': return pickManyModal();
+    case 'whoami': return whoModal();
+    case 'ctab': ctab = d.t; showNew = false; return paint();
+    case 'govote': if (R.g) { location.hash = 'c=' + R.c; } ctab = 'vote'; return paint();
+    case 'vote': return voteModal(d.id);
+    case 'card': return cardModal(d.id);
+    case 'addpl': {
+      const nm = (drafts.anp || '').trim().slice(0, 40); if (!nm) return toast('Впишите имя');
+      if (players.some(x => key(x.name) === key(nm))) return toast('Такой игрок уже есть');
+      await S.set(`clubs/${R.c}/players/${rid()}`, {name: nm, at: Date.now()});
+      drafts.anp = ''; return paint();
+    }
+    case 'delpl': {
+      const P = plById(d.id); if (!P || !(await ask(`Удалить ${P.name} из базы клуба?`, 'Удалить'))) return;
+      return S.del(`clubs/${R.c}/players/${P.id}`);
     }
     case 'fix': {
-      const k = key(d.n), f = {...fixes}, cur = f[k] == null ? -1 : f[k], v = cur + 1;
-      if (v >= TEAM.length) delete f[k]; else f[k] = v;
-      fixes = f; paint();
-      return S.set(`clubs/${R.c}/meta/stars`, {map: stars, fix: f});
+      const P = plById(d.id); if (!P) return;
+      const cur = P.fix == null ? -1 : P.fix, v = cur + 1;
+      return S.set(`clubs/${R.c}/players/${P.id}`, {...stripId(P), fix: v >= TEAM.length ? null : v});
     }
+    case 'unsign':
+      if (d.id !== me && !(await ask('Убрать игрока из списка?', 'Убрать'))) return;
+      return S.del(`${gPath()}/signups/${d.id}`);
     case 'draw': return doDraw(false);
     case 'redraw': if (await ask('Перебросить команды заново? Счёт всех игр обнулится.', 'Перебросить')) await doDraw(false); return;
     case 'tc': {
@@ -885,7 +1043,7 @@ async function act(a, d) {
 /* ---------- события ---------- */
 document.addEventListener('click', async e => {
   const mb = e.target.closest('[data-m]');
-  if (mb) { const inp = document.querySelector('#mbox input:not([readonly])'); return closeModal(mb.dataset.m === 'ok' ? (inp ? inp.value : '') : mb.dataset.m); }
+  if (mb) { const inp = document.querySelector('#mbox input:not([readonly])'); return closeModal(mb.dataset.m === 'ok' && document.getElementById('pinIn') ? (inp ? inp.value : '') : mb.dataset.m); }
   if (e.target.id === 'modal') return closeModal(null);
   const b = e.target.closest('[data-a]');
   if (!b) return;
@@ -898,10 +1056,16 @@ document.addEventListener('input', e => {
   if (t.id === 'vrate' || t.id === 'vpitch') { ls.set(t.id === 'vrate' ? 'futsal-rate' : 'futsal-pitch', +t.value); const l = document.getElementById(t.id === 'vrate' ? 'vrl' : 'vpl'); if (l) l.textContent = (+t.value).toFixed(2); return; }
   drafts[t.id] = t.value;
 });
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.classList && t.classList.contains('vsl')) { const l = document.getElementById('vl' + t.dataset.i); if (l) l.textContent = t.value; }
+  if (t.id === 'whoq') { const q = key(t.value); document.querySelectorAll('#wholist .wsel').forEach(b => { b.style.display = !q || b.dataset.n.includes(q) ? '' : 'none'; }); }
+});
 document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('vset')) vOpen = e.target.open; }, true);
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset && t.dataset.rec) return uploadRec(t);
+  if (t.dataset && t.dataset.base) { const P = plById(t.dataset.base); if (P) S.set(`clubs/${R.c}/players/${P.id}`, {...stripId(P), base: t.value ? +t.value : null}).catch(() => toast('Нет доступа. Нужен PIN админа.')); return; }
   if (!t.id || !app.contains(t)) return;
   drafts[t.id] = t.value;
   if (t.id === 'gmq') mut(g => { g.gm = +t.value; }).catch(() => toast('Нет доступа. Нужен PIN.'));
@@ -922,7 +1086,7 @@ document.addEventListener('keydown', e => {
 setInterval(() => {
   const now = Date.now();
   document.querySelectorAll('[data-cd]').forEach(e => { e.textContent = left(+e.dataset.cd - now); });
-  if (game && R.g && game.status === 'reg' && sigOk && starsOk && now >= game.drawAt && signups.length >= 4 && autoTried !== R.g + game.drawAt) {
+  if (game && R.g && game.status === 'reg' && sigOk && plOk && vOk && now >= game.drawAt && signups.length >= 4 && autoTried !== R.g + game.drawAt) {
     autoTried = R.g + game.drawAt; doDraw(true).catch(err => console.warn(err));
   }
   const c = document.querySelector('[data-clock]');
