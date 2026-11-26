@@ -1,0 +1,945 @@
+TEST123<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Футзал — турнир</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<script>
+/* ===== НАСТРОЙКИ FIREBASE =====
+   Вставьте сюда данные из Firebase (см. инструкцию).
+   Пока поля пустые, сайт работает в демо-режиме: данные только на этом устройстве. */
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDUoggR3D_dQPLn-tFRDo9pHqodhCT46yg",
+  authDomain: "futsal-almau.firebaseapp.com",
+  projectId: "futsal-almau",
+  appId: "1:530687586601:web:ab5ae9c34468b523b58738"
+};
+</script>
+<style>
+/* VOICE: быстрый, спортивный, для друзей в зале, с телефона
+   IDEA: табло футзального зала и цветные манишки команд
+   PICTURE: синяя полоса с линиями площадки; табло с крупными цифрами и таймером
+   COLOUR and TYPE: синий паркет #1747c4, белый, оранжевый мяч #ff7a1a; манишки красные/синие/зелёные/жёлтые; Barlow Condensed + Barlow
+   LAYOUT: одна колонка до 760px, карточки, вкладки прилипают сверху */
+:root{color-scheme:light dark;--bg:#eef2f9;--card:#fff;--ink:#0c1428;--mute:#5a6479;--line:#dfe5ef;--court:#1747c4;--court2:#0e2f86;--ball:#ff7a1a;--ok:#13965a;--bad:#d93636}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0a1120;--card:#121b2f;--ink:#e9eef8;--mute:#93a0b9;--line:#25314b}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0a1120;--card:#121b2f;--ink:#e9eef8;--mute:#93a0b9;--line:#25314b}
+:root[data-theme=light]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big,.clock,.tn,.brand,.tm,.sched time,.sc,.champ{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-weight:700}
+h1{font-size:36px;line-height:1.05;margin:0 0 6px;text-wrap:balance}
+h2{font-size:23px;line-height:1.1;margin:0 0 8px}
+p{margin:6px 0}
+.top{position:relative;background:var(--court);color:#fff;overflow:hidden}
+.top svg{position:absolute;inset:0;width:100%;height:100%;opacity:.3}
+.bar{position:relative;max-width:760px;margin:auto;display:flex;align-items:center;gap:10px;padding:14px 16px}
+.brand{color:#fff;text-decoration:none;font-size:28px;flex:1;display:flex;align-items:center;gap:10px}
+.brand b{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff 0 30%,#ffd2ad 31% 55%,var(--ball) 56%);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+main{max-width:760px;margin:auto;padding:14px 12px 70px;display:grid;gap:12px}
+.card,.hero,.board{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.hero{background:linear-gradient(160deg,var(--court),var(--court2));color:#fff;border:0}
+.hero p{margin:2px 0}.hero .st{margin-top:10px;font-size:18px}
+.mute{color:var(--mute)}.small{font-size:14px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute);margin-bottom:10px}
+.hero label{color:#d6e0ff}.form label{color:var(--mute)}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--ball);outline-offset:1px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 10px}
+.form{margin-top:12px;background:var(--card);color:var(--ink);border-radius:12px;padding:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.btn{font:inherit;font-weight:600;border:0;border-radius:12px;padding:10px 16px;min-height:44px;background:var(--ball);color:#1a0d00;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.big{width:100%;font-size:19px;min-height:54px;margin-top:4px}
+.btn.ghost{background:transparent;color:inherit;border:1px solid currentColor}
+.btn.ok{background:var(--ok);color:#fff}.btn.danger{background:var(--bad);color:#fff;margin-top:10px}
+.btn.sm{min-height:38px;padding:6px 12px;font-size:15px}
+.btn.light{background:#fff;color:var(--court)}
+.lnk{background:none;border:0;color:var(--court);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;padding:8px;min-height:40px}
+.lnk.light{color:#fff}
+.badge{background:#fff;color:var(--court);border-radius:99px;padding:3px 10px;font-size:13px;font-weight:600;white-space:nowrap}
+.back{color:var(--court);text-decoration:none;font-weight:600;padding:4px 0}
+.li{display:flex;gap:12px;align-items:center;padding:12px 4px;border-top:1px solid var(--line);color:inherit;text-decoration:none}
+.li span{flex:1;display:grid}.li small{color:var(--mute)}
+.tm{font-size:26px;min-width:62px}
+.tag{font-size:12px;border-radius:99px;padding:2px 8px;background:var(--line);white-space:nowrap}
+.tag.reg{background:#ffe3cf;color:#7a3400}.tag.drawn,.tag.live{background:#d3f3e2;color:#0b5a35}
+.tabs{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--bg);padding:6px 0}
+.tabs button{font:inherit;font-weight:600;font-size:15px;border:0;border-radius:10px;min-height:46px;background:var(--card);color:var(--ink);cursor:pointer;padding:4px}
+.tabs button.on{background:var(--court);color:#fff}
+.tabs small{opacity:.75}
+.plist{list-style:none;padding:0;margin:0;counter-reset:n}
+.plist li{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);counter-increment:n;min-height:46px}
+.plist li::before{content:counter(n);color:var(--mute);width:24px;font-size:14px;flex:none}
+.plist li span{flex:1}
+.x{border:0;background:none;color:var(--mute);font-size:26px;width:44px;height:44px;cursor:pointer;flex:none}
+.star{border:0;background:none;color:#e0a100;font-size:18px;min-width:50px;height:44px;cursor:pointer;flex:none;white-space:nowrap}.star.s0{color:var(--mute)}
+.stx{color:#e0a100;font-size:13px;margin-left:4px}
+.add{display:flex;gap:8px;margin-top:12px}
+.okt{color:var(--ok);font-size:18px}
+.teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px}
+.team{background:var(--card);border-radius:16px;overflow:hidden;border:1px solid var(--line)}
+.team header{background:var(--tc);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:8px}
+.team header b{font-family:"Barlow Condensed",sans-serif;font-size:24px}
+.team header small{font-size:13px;opacity:.9;flex:1}
+.team ol{margin:0;padding:8px 8px 10px 30px}
+.pbtn{font:inherit;background:none;border:1px solid transparent;border-radius:8px;padding:6px 8px;min-height:40px;color:var(--ink);text-align:left;width:100%;cursor:pointer}
+.pbtn:disabled{cursor:default;color:var(--ink);opacity:1}
+.pbtn.sel{border-color:var(--ball);background:rgba(255,122,26,.18)}
+.row .pbtn{width:auto;border-color:var(--line)}
+.pl.hid{opacity:0;transform:translateY(10px) scale(.9)}.pl.show{opacity:1;transform:none;transition:opacity .35s,transform .35s}
+.chip{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:4px 14px;min-height:38px;cursor:pointer}
+.chip.on{background:var(--court);color:#fff;border-color:var(--court)}
+.team header .chip{background:#fff;color:#111;border:0}
+.sched{list-style:none;margin:0;padding:0}
+.sched li.m{display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid var(--line);flex-wrap:wrap}
+.sched time{font-size:23px;width:60px;flex:none}
+.sched .vs{flex:1;min-width:150px}
+.sched li.done{opacity:.8}.sched li.live{background:rgba(19,150,90,.12);border-radius:8px}
+.circ{font-size:13px;color:var(--mute);padding:12px 0 2px;font-weight:600}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--tc);margin:0 5px 0 2px;vertical-align:-1px;flex:none}
+.sc{font-size:24px;white-space:nowrap}
+.board{background:#0b1430;color:#fff;border:0}
+.board h2{color:#ffd9a8;font-size:16px;text-align:center;margin:0}
+.clock{font-size:clamp(60px,17vw,100px);text-align:center;line-height:1;color:#ffd9a8;font-variant-numeric:tabular-nums}
+.clock.over{color:#ff6b6b}
+.sides{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
+.side{border-top:6px solid var(--tc);background:#13204a;border-radius:12px;padding:10px;text-align:center}
+.side .tn{display:block;font-size:22px;line-height:1.1}.side .big{display:block;font-size:68px;line-height:1}
+.goals{display:grid;gap:6px;margin-top:8px}
+.gbtn{font:inherit;font-size:15px;border:0;border-radius:10px;min-height:44px;background:#22336b;color:#fff;cursor:pointer;padding:6px;overflow-wrap:anywhere}
+.gbtn:active{background:var(--ball);color:#000}.gbtn.anon{background:transparent;border:1px dashed #5a6ea8;font-size:13px}
+.board .mute{color:#aab6d8}
+.ctl{justify-content:center}.board .btn.ghost{color:#fff}
+.tbl{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+.tbl th,.tbl td{padding:8px 5px;text-align:right;border-top:1px solid var(--line);white-space:nowrap}
+.tbl th{font-size:13px;color:var(--mute);font-weight:600}
+.tbl .l{text-align:left;white-space:normal}
+.tbl tr.lead td{background:rgba(255,122,26,.14)}
+.scroll{overflow-x:auto}
+.champ{background:var(--ball);color:#1a0d00;border-radius:16px;padding:16px;font-size:30px;text-align:center;line-height:1.1}
+.champ small{display:block;font-family:Barlow,sans-serif;font-size:15px;font-weight:600}
+.demo{background:#fff1cc;color:#5a4100;padding:10px 16px;font-size:14px;text-align:center}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;z-index:20;padding:16px}
+.modal[hidden]{display:none}
+.modal .box{background:var(--card);color:var(--ink);border-radius:16px;padding:18px;width:min(100%,380px)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,140px);background:#0b1430;color:#fff;padding:12px 18px;border-radius:12px;transition:transform .25s;z-index:30;max-width:90vw;text-align:center}
+.toast.on{transform:translate(-50%,0)}
+.fix{font:inherit;font-size:13px;border:1px solid var(--line);background:none;color:var(--mute);border-radius:8px;min-width:58px;height:36px;cursor:pointer;flex:none;padding:0 6px;white-space:nowrap}
+.fix.on{color:#fff;background:var(--tc);border-color:var(--tc)}
+.pin{font-size:12px;color:var(--mute);margin-left:4px}
+.snd{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.tgl{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;min-height:44px;padding:6px 14px;cursor:pointer}
+.tgl.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.brk .res{display:flex;justify-content:center;align-items:center;gap:12px;font-family:"Barlow Condensed",sans-serif;font-size:26px;text-align:center;flex-wrap:wrap}
+.brk .res b.big{font-size:56px;line-height:1}.brk .res span{white-space:nowrap;font-size:24px}
+.brk .nx{margin-top:14px;text-align:center}
+.brk .nx .lbl{color:#aab6d8;font-size:15px}
+.brk .nx .teamsx{font-family:"Barlow Condensed",sans-serif;font-size:34px;line-height:1.1}
+.brk .cdn{font-family:"Barlow Condensed",sans-serif;font-size:52px;color:#ffd9a8;text-align:center;line-height:1;margin-top:10px;font-variant-numeric:tabular-nums}
+.recrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+.recrow span{flex:1;min-width:160px}
+.upl{position:relative;overflow:hidden}.upl input{position:absolute;inset:0;opacity:0;cursor:pointer}
+@media(max-width:600px){h1{font-size:31px}.tbl{font-size:14px}.tbl th,.tbl td{padding:7px 3px}.tabs button{font-size:14px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <svg viewBox="0 0 400 80" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2"><rect x="4" y="4" width="392" height="72"/><line x1="200" y1="4" x2="200" y2="76"/><circle cx="200" cy="40" r="22"/><circle cx="200" cy="40" r="2" fill="#fff"/><path d="M4 14a46 46 0 0 1 0 52M396 14a46 46 0 0 0 0 52"/></g></svg>
+  <div class="bar"><a class="brand" href="#"><b></b>Футзал</a><span id="who"></span></div>
+</header>
+<div id="demo" class="demo" hidden>Демо-режим: данные хранятся только на этом устройстве. Чтобы игроки записывались по ссылке, подключите Firebase по инструкции.</div>
+<main id="app"><section class="card">Загрузка…</section></main>
+<div id="modal" class="modal" hidden><div class="box" id="mbox"></div></div>
+<div id="toast" class="toast" role="status"></div>
+
+<script>
+{
+const CFG = window.FIREBASE_CONFIG || {};
+const app = document.getElementById('app');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eu = encodeURIComponent;
+const key = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const ls = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+const TEAM = [{n:'Красные',c:'#e53935'},{n:'Синие',c:'#1e63e9'},{n:'Зелёные',c:'#1aa356'},{n:'Жёлтые',c:'#e0a800'}];
+const safeColor = c => /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#888888';
+
+/* ---------- хранилище: демо (на устройстве) ---------- */
+function localStore() {
+  let data = ls.get('futsal-demo', {});
+  const subs = new Set();
+  const clone = o => o == null ? null : JSON.parse(JSON.stringify(o));
+  const save = () => { ls.set('futsal-demo', data); subs.forEach(f => f()); };
+  let uid = ls.get('futsal-uid', null); if (!uid) { uid = rid(); ls.set('futsal-uid', uid); }
+  const kids = p => Object.keys(data).filter(k => k.startsWith(p + '/') && !k.slice(p.length + 1).includes('/')).map(k => ({id: k.slice(p.length + 1), ...clone(data[k])}));
+  window.addEventListener('storage', e => { if (e.key === 'futsal-demo') { data = ls.get('futsal-demo', {}); subs.forEach(f => f()); } });
+  return { local: true, uid,
+    async get(p) { return clone(data[p]); },
+    async set(p, v) { data[p] = clone(v); save(); },
+    async del(p) { delete data[p]; save(); },
+    async tx(p, fn) { const r = fn(clone(data[p])); if (r) { data[p] = clone(r); save(); } return r; },
+    watchDoc(p, cb) { const f = () => cb(clone(data[p])); subs.add(f); setTimeout(f); return () => subs.delete(f); },
+    watchCol(p, cb) { const f = () => cb(kids(p)); subs.add(f); setTimeout(f); return () => subs.delete(f); }
+  };
+}
+/* ---------- хранилище: Firebase ---------- */
+async function fireStore(cfg) {
+  const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('нет связи с ' + src)); document.head.appendChild(s); });
+  const B = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  await load(B + 'firebase-app-compat.js');
+  await load(B + 'firebase-auth-compat.js');
+  await load(B + 'firebase-firestore-compat.js');
+  firebase.initializeApp(cfg);
+  const auth = firebase.auth();
+  await new Promise(ok => { const u = auth.onAuthStateChanged(() => { u(); ok(); }); });
+  if (!auth.currentUser) await auth.signInAnonymously();
+  const db = firebase.firestore();
+  const d = p => db.doc(p);
+  return { local: false, uid: auth.currentUser.uid,
+    async get(p) { const s = await d(p).get(); return s.exists ? s.data() : null; },
+    set(p, v) { return d(p).set(v); },
+    del(p) { return d(p).delete(); },
+    tx(p, fn) { return db.runTransaction(async t => { const s = await t.get(d(p)); const r = fn(s.exists ? s.data() : null); if (r) t.set(d(p), r); return r; }); },
+    watchDoc(p, cb) { return d(p).onSnapshot(s => cb(s.exists ? s.data() : null), e => { console.warn(e); cb(null); }); },
+    watchCol(p, cb) { return db.collection(p).onSnapshot(q => cb(q.docs.map(x => ({id: x.id, ...x.data()}))), e => { console.warn(e); cb([]); }); }
+  };
+}
+
+/* ---------- состояние ---------- */
+let S = null, R = {c: null, g: null}, club = null, clubOk = false, role = null, stars = {}, starsOk = false;
+let games = [], game = null, gameOk = false, signups = [], sigOk = false, tab = null, unsubs = [], sel = null;
+let fixes = {}, sounds = {}, prevT = null, recBuf = {}, wake = null, autoStartTried = null;
+let drafts = {}, showNew = false, showPins = false, showSet = false, autoTried = null, audio = null, lastRem = null;
+const gPath = () => `clubs/${R.c}/games/${R.g}`;
+const isAdmin = () => role === 'admin';
+const canScore = () => role === 'admin' || role === 'score';
+const val = (id, def) => esc(drafts[id] ?? def);
+
+/* ---------- время ---------- */
+const fmtT = ms => new Date(ms).toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'});
+const fmtD = ms => new Date(ms).toLocaleDateString('ru-RU', {weekday: 'short', day: 'numeric', month: 'long'});
+const left = ms => { let s = Math.max(0, Math.round(ms / 1000)); const d = Math.floor(s / 86400); s %= 86400; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return d ? `${d} д ${h} ч` : h ? `${h} ч ${m} мин` : `${m}:${String(x).padStart(2, '0')}`; };
+const dtl = ms => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+const nextEvening = () => { const d = new Date(); d.setHours(20, 0, 0, 0); if (d < Date.now()) d.setDate(d.getDate() + 1); return d.getTime(); };
+
+/* ---------- турнир: расписание, жеребьёвка, таблица ---------- */
+const nT = g => (g.teams || []).length;
+const autoTC = n => n >= 20 ? 4 : n >= 12 ? 3 : 2;
+const gmOf = (g, n) => g.gm || ({4: 5, 3: 6, 2: 8}[n ?? nT(g)] || 6);
+const chsOf = g => g.chs ?? (g.chg ?? 1) * 60;
+const slotS = (g, n) => gmOf(g, n) * 60 + chsOf(g);
+const mTime = (g, i) => g.start + i * slotS(g) * 1000;
+const BASE = {2: [[0,1]], 3: [[0,1],[2,0],[1,2]], 4: [[0,1],[2,3],[0,2],[1,3],[0,3],[1,2]]};
+const pairAt = (n, i) => BASE[n][i % BASE[n].length];
+function makeMatches(g, n) {
+  const cnt = Math.max(1, Math.floor(g.dur * 60 / slotS(g, n)));
+  return Array.from({length: cnt}, (_, i) => { const [a, b] = pairAt(n, i); return {id: rid(), a, b, st: 'wait', goals: []}; });
+}
+function deal(players, n, st, fx) {
+  fx = fx || {};
+  const sh = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const lv = p => st[key(p.name)] || 0;
+  const T = Array.from({length: n}, (_, i) => ({n: TEAM[i].n, c: TEAM[i].c, p: [], w: 0}));
+  const fixT = p => { const v = fx[key(p.name)]; return v != null && v < n ? v : null; };
+  for (const p of players) { const t = fixT(p); if (t != null) { T[t].p.push({id: p.id, name: p.name}); T[t].w += [1, 2, 3][lv(p)]; } }
+  const order = [2, 1, 0].flatMap(s => sh(players.filter(p => fixT(p) == null && lv(p) === s)));
+  for (const p of order) {
+    const minC = Math.min(...T.map(t => t.p.length));
+    const c = T.filter(t => t.p.length === minC);
+    const minW = Math.min(...c.map(t => t.w));
+    const best = sh(c.filter(t => t.w === minW))[0];
+    best.p.push({id: p.id, name: p.name});
+    best.w += [1, 2, 3][lv(p)];
+  }
+  return T.map(t => ({n: t.n, c: t.c, p: t.p}));
+}
+const cnt = (m, s) => (m.goals || []).filter(x => x.tm === s).length;
+function table(g) {
+  const R2 = g.teams.map((t, i) => ({i, t, P: 0, W: 0, D: 0, L: 0, F: 0, A: 0, Pts: 0, H: 0}));
+  const done = (g.matches || []).filter(m => m.st === 'done');
+  for (const m of done) {
+    const a = R2[m.a], b = R2[m.b]; if (!a || !b) continue;
+    const ga = cnt(m, 0), gb = cnt(m, 1);
+    a.P++; b.P++; a.F += ga; a.A += gb; b.F += gb; b.A += ga;
+    if (ga > gb) { a.W++; b.L++; a.Pts += 3; } else if (ga < gb) { b.W++; a.L++; b.Pts += 3; } else { a.D++; b.D++; a.Pts++; b.Pts++; }
+  }
+  const groups = {};
+  R2.forEach(r => (groups[r.Pts] = groups[r.Pts] || []).push(r));
+  for (const grp of Object.values(groups)) {
+    if (grp.length < 2) continue;
+    const ids = new Set(grp.map(r => r.i));
+    for (const m of done) {
+      if (!ids.has(m.a) || !ids.has(m.b)) continue;
+      const ga = cnt(m, 0), gb = cnt(m, 1);
+      if (ga > gb) R2[m.a].H += 3; else if (ga < gb) R2[m.b].H += 3; else { R2[m.a].H++; R2[m.b].H++; }
+    }
+  }
+  return R2.sort((x, y) => y.Pts - x.Pts || y.H - x.H || (y.F - y.A) - (x.F - x.A) || y.F - x.F || x.i - y.i);
+}
+function scorers(g) {
+  const m = {};
+  for (const x of g.matches || []) for (const q of x.goals || []) {
+    if (!q.p) continue;
+    const k = key(q.p);
+    (m[k] = m[k] || {name: q.p, t: q.tm === 0 ? x.a : x.b, g: 0}).g++;
+  }
+  return Object.values(m).sort((a, b) => b.g - a.g || a.name.localeCompare(b.name, 'ru'));
+}
+
+/* ---------- маршруты и подписки ---------- */
+function route() {
+  unsubs.forEach(u => { try { u(); } catch (e) {} }); unsubs = [];
+  const h = new URLSearchParams(location.hash.slice(1));
+  R = {c: h.get('c'), g: h.get('g')};
+  club = null; clubOk = false; role = null; stars = {}; starsOk = false; games = []; game = null; gameOk = false;
+  signups = []; sigOk = false; sel = null; tab = null; autoTried = null; fixes = {}; prevT = null; autoStartTried = null; showNew = showPins = showSet = false;
+  if (R.c) {
+    const c = `clubs/${R.c}`;
+    unsubs.push(S.watchDoc(c, d => { club = d; clubOk = true; if (d) rememberClub(R.c, d.name); render(); }));
+    unsubs.push(S.watchDoc(`${c}/members/${S.uid}`, d => { role = d ? d.role : null; render(); }));
+    unsubs.push(S.watchDoc(`${c}/meta/stars`, d => { stars = (d && d.map) || {}; fixes = (d && d.fix) || {}; starsOk = true; render(); }));
+    unsubs.push(S.watchCol(`${c}/sounds`, l => { sounds = {}; l.forEach(x => { sounds[x.id] = x; }); render(); }));
+    if (R.g) {
+      unsubs.push(S.watchDoc(gPath(), d => { const old = game; game = d; gameOk = true; onGame(old, d); render(); }));
+      unsubs.push(S.watchCol(gPath() + '/signups', l => { signups = l.sort((a, b) => a.at - b.at); sigOk = true; render(); }));
+    } else unsubs.push(S.watchCol(`${c}/games`, l => { games = l; render(); }));
+  }
+  window.scrollTo(0, 0);
+  render();
+}
+function rememberClub(id, name) {
+  const l = ls.get('futsal-clubs', []).filter(x => x.id !== id);
+  l.unshift({id, name}); ls.set('futsal-clubs', l.slice(0, 10));
+}
+const base = () => location.href.split('#')[0];
+const clubUrl = () => `${base()}#c=${R.c}`;
+const gameUrl = () => `${base()}#c=${R.c}&g=${R.g}`;
+const waUrl = () => `https://wa.me/?text=${eu(`${game.title || 'Футзал'}: ${fmtD(game.start)}, ${fmtT(game.start)}${game.place ? ', ' + game.place : ''}. Записывайся: ${gameUrl()}`)}`;
+
+/* ---------- отрисовка ---------- */
+let rq = 0;
+function render() { if (rq) return; rq = setTimeout(() => { rq = 0; paint(); }, 16); }
+function paint() {
+  const html = !S ? '<section class="card">Загрузка…</section>'
+    : !R.c ? vHome()
+    : !clubOk ? '<section class="card">Загрузка…</section>'
+    : !club ? '<section class="card"><h2>Клуб не найден</h2><p>Проверьте ссылку.</p><a class="btn" href="#">На главную</a></section>'
+    : !R.g ? vClub()
+    : !gameOk ? '<section class="card">Загрузка…</section>'
+    : !game ? `<section class="card"><h2>Игра не найдена</h2><a class="btn" href="#c=${eu(R.c)}">К списку игр</a></section>`
+    : vGame();
+  const a = document.activeElement, id = a && a.id && app.contains(a) ? a.id : null;
+  let ss = null; try { ss = id ? a.selectionStart : null; } catch (e) {}
+  app.innerHTML = html;
+  if (id) { const e = document.getElementById(id); if (e) { e.focus({preventScroll: true}); try { if (ss != null) e.setSelectionRange(ss, ss); } catch (_) {} } }
+  roleBar();
+  if (tab === 'teams') maybeAnim(false);
+}
+function roleBar() {
+  const w = document.getElementById('who');
+  if (!R.c || !club) { w.innerHTML = ''; return; }
+  w.innerHTML = role ? `<span class="badge">${role === 'admin' ? 'Админ' : 'Ведёт счёт'}</span><button class="lnk light" data-a="logout">выйти</button>`
+    : `<button class="btn light sm" data-a="pin">Ввести PIN</button>`;
+}
+function vHome() {
+  const my = ls.get('futsal-clubs', []);
+  return `<section class="hero"><h1>Турниры по футзалу</h1><p>Игроки записываются по ссылке, за час до игры сайт сам делит команды. Расписание, таймер, голы и таблица — в одном месте.</p></section>
+  ${my.length ? `<section class="card"><h2>Мои клубы</h2>${my.map(x => `<a class="li" href="#c=${esc(eu(x.id))}"><span><b>${esc(x.name)}</b></span>→</a>`).join('')}</section>` : ''}
+  <section class="card"><h2>Создать клуб</h2><p class="mute small">Клуб — это ваша компания. В нём будут все игры и звёзды игроков.</p>
+  <label>Название<input id="cn" maxlength="40" value="${val('cn', '')}" placeholder="Например: Футзал по четвергам"></label>
+  <div class="two"><label>PIN админа (только вы)<input id="cpa" inputmode="numeric" maxlength="8" value="${val('cpa', '')}" placeholder="4–8 цифр"></label>
+  <label>PIN игры (для счёта)<input id="cps" inputmode="numeric" maxlength="8" value="${val('cps', '')}" placeholder="4–8 цифр"></label></div>
+  <p class="mute small">Запомните PIN-коды: посмотреть их потом нельзя, можно только сменить.</p>
+  <button class="btn big" data-a="mkclub">Создать клуб</button></section>`;
+}
+function vClub() {
+  const now = Date.now(), cut = now - 4 * 3600e3;
+  const up = games.filter(g => g.start >= cut).sort((a, b) => a.start - b.start);
+  const past = games.filter(g => g.start < cut).sort((a, b) => b.start - a.start);
+  const row = g => `<a class="li" href="#c=${esc(eu(R.c))}&g=${esc(eu(g.id))}"><b class="tm">${fmtT(g.start)}</b><span><b>${esc(g.title || 'Футзал')}</b><small>${esc(fmtD(g.start))}${g.place ? ' · ' + esc(g.place) : ''}</small></span><span class="tag ${g.status === 'drawn' ? 'drawn' : 'reg'}">${g.status === 'drawn' ? 'команды готовы' : 'идёт запись'}</span></a>`;
+  return `<section class="hero"><h1>${esc(club.name)}</h1><p class="mute" style="color:#d6e0ff">Ссылку на клуб можно закрепить в группе: там всегда видны ближайшие игры.</p>
+  <div class="row"><button class="btn light" data-a="copy" data-u="${esc(clubUrl())}">Скопировать ссылку</button>${isAdmin() ? `<button class="btn" data-a="newg">${showNew ? 'Скрыть' : '+ Новая игра'}</button>` : ''}</div>
+  ${showNew && isAdmin() ? gameForm('ng', null) : ''}</section>
+  <section class="card"><h2>Ближайшие игры</h2>${up.length ? up.map(row).join('') : `<p class="mute">Пока нет игр.${isAdmin() ? ' Нажмите «Новая игра».' : ''}</p>`}</section>
+  ${past.length ? `<section class="card"><h2>Прошедшие</h2>${past.slice(0, 20).map(row).join('')}</section>` : ''}
+  ${isAdmin() ? recCard() + pinsCard() : `<p class="mute small">Чтобы создавать игры или вести счёт, нажмите «Ввести PIN» вверху.</p>`}`;
+}
+function gameForm(p, g) {
+  const d = g || {title: 'Футзал', place: '', start: nextEvening(), dur: 120, gm: 0, chs: 60, tc: 0};
+  const opt = (arr, v) => arr.map(([k, t]) => `<option value="${k}"${String(k) === String(v) ? ' selected' : ''}>${t}</option>`).join('');
+  return `<div class="form">
+  <label>Название<input id="${p}t" maxlength="40" value="${val(p + 't', d.title)}"></label>
+  <label>Место<input id="${p}p" maxlength="60" value="${val(p + 'p', d.place || '')}" placeholder="Зал, адрес"></label>
+  <div class="two"><label>Начало<input id="${p}s" type="datetime-local" value="${val(p + 's', dtl(d.start))}"></label>
+  <label>Длина вечера, мин<input id="${p}d" type="number" inputmode="numeric" min="10" max="600" step="5" value="${val(p + 'd', d.dur)}"></label></div>
+  <div class="two"><label>Команд<select id="${p}n">${opt([[0, 'Авто, по числу игроков'], [2, '2'], [3, '3'], [4, '4']], drafts[p + 'n'] ?? d.tc)}</select></label>
+  <label>Одна игра<select id="${p}g">${opt([[0, 'Авто: 5 мин при 4 командах, 6 при 3'], ...[4, 5, 6, 7, 8, 10, 12, 15].map(x => [x, x + ' мин'])], drafts[p + 'g'] ?? d.gm)}</select></label></div>
+  <label>Смена команд между играми<select id="${p}c">${opt([15, 20, 30, 45, 60, 90, 120, 180].map(x => [x, x + ' сек']), drafts[p + 'c'] ?? chsOf(d))}</select></label>
+  <p class="mute small">Запись закроется и жеребьёвка пройдёт сама за 1 час до начала.</p>
+  <button class="btn big" data-a="${g ? 'saveg' : 'mkgame'}">${g ? 'Сохранить' : 'Создать игру'}</button>
+  ${g ? '<button class="btn danger" data-a="delg">Удалить игру</button>' : ''}</div>`;
+}
+function pinsCard() {
+  return `<section class="card"><h2>PIN-коды</h2>${showPins
+    ? `<div class="two"><label>Новый PIN админа<input id="npa" inputmode="numeric" maxlength="8" value="${val('npa', '')}"></label><label>Новый PIN игры<input id="nps" inputmode="numeric" maxlength="8" value="${val('nps', '')}"></label></div><button class="btn" data-a="savepins">Сохранить</button> <button class="btn ghost" data-a="pins">Отмена</button>`
+    : `<p class="mute small">PIN игры дайте тем, кто ведёт счёт. PIN админа — только у вас.</p><button class="btn ghost" data-a="pins">Сменить PIN-коды</button>`}</section>`;
+}
+function vGame() {
+  const g = game, end = g.start + g.dur * 60000;
+  if (!tab) tab = g.status === 'reg' ? 'reg' : (g.matches || []).some(m => m.st !== 'wait') ? 'games' : 'teams';
+  const status = g.status === 'reg'
+    ? (Date.now() < g.drawAt ? `Жеребьёвка через <b data-cd="${g.drawAt}">${left(g.drawAt - Date.now())}</b>, в ${fmtT(g.drawAt)}` : 'Жеребьёвка…')
+    : 'Команды поделены';
+  const T = [['reg', 'Запись', signups.length], ['teams', 'Команды'], ['games', 'Игры'], ['table', 'Таблица']];
+  return `<a class="back" href="#c=${esc(eu(R.c))}">← ${esc(club.name)}</a>
+  <section class="hero"><h1>${esc(g.title || 'Футзал')}</h1><p>${esc(fmtD(g.start))}, ${fmtT(g.start)}–${fmtT(end)}${g.place ? ' · ' + esc(g.place) : ''}</p><p class="st">${status}</p>
+  <div class="row"><button class="btn light sm" data-a="copy" data-u="${esc(gameUrl())}">Скопировать ссылку</button><a class="btn sm" target="_blank" rel="noopener" href="${esc(waUrl())}">Отправить в WhatsApp</a>${isAdmin() ? `<button class="btn ghost sm" data-a="setg">${showSet ? 'Скрыть' : 'Настройки'}</button>` : ''}</div>
+  ${showSet && isAdmin() ? gameForm('eg', g) : ''}</section>
+  <nav class="tabs">${T.map(([k, t, c]) => `<button class="${tab === k ? 'on' : ''}" data-a="tab" data-t="${k}">${t}${c != null ? ` <small>${c}</small>` : ''}</button>`).join('')}</nav>
+  ${tab === 'reg' ? vReg() : tab === 'teams' ? vTeams() : tab === 'games' ? vGames() : vTable()}`;
+}
+const fixBtn = name => { const v = fixes[key(name)]; const t = v != null ? TEAM[v] : null;
+  return `<button class="fix ${t ? 'on' : ''}" style="--tc:${t ? t.c : '#888888'}" data-a="fix" data-n="${esc(name)}" aria-label="Закрепить за командой">${t ? esc(t.n.slice(0, 4)) + '.' : 'закреп.'}</button>`; };
+const starTxt = name => { const n = stars[key(name)] || 0; return n ? `<span class="stx">${'★'.repeat(n)}</span>` : ''; };
+const starBtn = name => { const n = stars[key(name)] || 0; return `<button class="star s${n}" data-a="star" data-n="${esc(name)}" aria-label="Звёзды">${n ? '★'.repeat(n) : '☆'}</button>`; };
+function vReg() {
+  const g = game, mine = signups.find(s => s.id === S.uid), open = g.status === 'reg', k = g.tc || autoTC(signups.length);
+  return `<section class="card">
+  ${open ? (mine
+    ? `<p class="okt">Вы записаны как <b>${esc(mine.name)}</b></p><button class="btn ghost" data-a="unsign" data-id="${esc(S.uid)}">Не приду</button>`
+    : `<label>Ваше имя<input id="nm" maxlength="40" autocomplete="name" value="${val('nm', ls.get('futsal-name', ''))}" placeholder="Имя и фамилия"></label><button class="btn big" data-a="sign">Я иду</button>`)
+    : `<p>Запись закрыта: команды уже поделены. Если пришли позже — скажите админу.</p>`}
+  ${isAdmin() ? `<div class="add"><input id="an" maxlength="40" value="${val('an', '')}" placeholder="Добавить игрока вручную"><button class="btn" data-a="addp">Добавить</button></div>` : ''}
+  </section>
+  <section class="card"><h2>Записались: ${signups.length}</h2>
+  <p class="mute small">${signups.length >= 4 ? `Будет команд: ${k}${g.tc ? '' : ' (авто)'}` : 'Нужно хотя бы 4 игрока'}${isAdmin() ? ' · звёзды видите только вы' : ''}</p>
+  ${signups.length ? `<ol class="plist">${signups.map(s => `<li><span>${esc(s.name)}${s.id === S.uid ? ' <small class="mute">(вы)</small>' : ''}</span>${isAdmin() ? fixBtn(s.name) + starBtn(s.name) : ''}${(s.id === S.uid && open) || isAdmin() ? `<button class="x" data-a="unsign" data-id="${esc(s.id)}" aria-label="Убрать">×</button>` : ''}</li>`).join('')}</ol>` : '<p class="mute">Пока никто не записался. Отправьте ссылку в группу.</p>'}
+  ${isAdmin() ? '<p class="mute small">☆ — уровень: один раз ★, два раза ★★, третий раз убрать. Сильные разойдутся по разным командам.<br>«закреп.» — закрепить игрока за командой: нажимайте, пока не появится нужный цвет. Закреплённые всегда идут в свою команду, остальные по жребию. Всё это сохраняется для следующих игр.</p>' : ''}</section>`;
+}
+function vTeams() {
+  const g = game, teams = g.teams || [], adm = isAdmin(), tc = g.tc || 0;
+  const inTeam = new Set(teams.flatMap(t => t.p.map(p => p.id)));
+  const free = signups.filter(s => !inTeam.has(s.id));
+  const chips = adm ? `<div class="row"><span class="mute small">Команд:</span>${[[0, 'авто'], [2, '2'], [3, '3'], [4, '4']].map(([v, t]) => `<button class="chip ${tc === v ? 'on' : ''}" data-a="tc" data-v="${v}">${t}</button>`).join('')}</div>` : '';
+  if (!teams.length) return `<section class="card"><p>Команды появятся после жеребьёвки — в <b>${fmtT(g.drawAt)}</b>, за час до игры.</p>${adm ? `${chips}<button class="btn big" data-a="draw">Жеребьёвка сейчас</button>` : ''}</section>`;
+  const isSel = (t, i) => sel && sel.t === t && sel.i === i;
+  return `<div class="teams">${teams.map((t, ti) => `<section class="team" style="--tc:${safeColor(t.c)}"><header><b>${esc(t.n)}</b><small>${t.p.length} игр.</small>${adm && sel && sel.t !== ti ? `<button class="chip" data-a="moveto" data-t="${ti}">сюда</button>` : ''}</header>
+    <ol>${t.p.map((p, i) => `<li class="pl"><button class="pbtn ${isSel(ti, i) ? 'sel' : ''}" ${adm ? `data-a="pick" data-t="${ti}" data-i="${i}"` : 'disabled'}>${esc(p.name)}${adm ? starTxt(p.name) + (fixes[key(p.name)] === ti ? '<span class="pin">закреп.</span>' : '') : ''}</button></li>`).join('')}</ol></section>`).join('')}</div>
+  ${free.length ? `<section class="card"><h2>Без команды</h2><p class="mute small">Записались после жеребьёвки.${adm ? ' Нажмите на игрока, потом «сюда» у нужной команды.' : ''}</p><div class="row">${free.map(s => `<button class="pbtn ${sel && sel.u === s.id ? 'sel' : ''}" ${adm ? `data-a="pickf" data-id="${esc(s.id)}"` : 'disabled'}>${esc(s.name)}${adm ? starTxt(s.name) : ''}</button>`).join('')}</div></section>` : ''}
+  <section class="card">${adm ? `<p class="mute small">Чтобы поменять двух игроков местами, нажмите на одного, потом на другого.</p>${sel && sel.t != null ? '<button class="btn ghost sm" data-a="rmp">Убрать из команды</button>' : ''}${chips}` : ''}
+  <div class="row">${adm ? '<button class="btn ghost" data-a="redraw">Перебросить заново</button>' : ''}<button class="btn ghost" data-a="anim">Показать жеребьёвку</button></div></section>`;
+}
+const remOf = (t, g) => t ? (t.end ? (t.end - Date.now()) / 1000 : t.left) : gmOf(g) * 60;
+const clockTxt = (t, g) => { const s = Math.max(0, Math.ceil(remOf(t, g))); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function vLive(m) {
+  const g = game, a = g.teams[m.a], b = g.teams[m.b], cs = canScore(), t = g.timer && g.timer.m === m.id ? g.timer : null;
+  const side = (tm, team) => `<div class="side" style="--tc:${safeColor(team.c)}"><b class="tn">${esc(team.n)}</b><b class="big">${cnt(m, tm)}</b>
+    ${cs ? `<div class="goals">${team.p.map(p => `<button class="gbtn" data-a="goal" data-id="${esc(m.id)}" data-s="${tm}" data-p="${esc(p.name)}">${esc(p.name)}</button>`).join('')}<button class="gbtn anon" data-a="goal" data-id="${esc(m.id)}" data-s="${tm}" data-p="">гол без автора</button></div>` : ''}</div>`;
+  const last = (m.goals || []).slice(-3).reverse();
+  return `<section class="board"><h2>Идёт игра</h2><div class="clock" data-clock>${clockTxt(t, g)}</div>
+  ${cs ? `<div class="row ctl">${t && t.end ? '<button class="btn" data-a="tpause">Пауза</button>' : `<button class="btn" data-a="tgo" data-id="${esc(m.id)}">${t ? 'Продолжить' : 'Старт таймера'}</button>`}<button class="btn ghost" data-a="tplus">+1 мин</button><button class="btn ghost" data-a="mundo" data-id="${esc(m.id)}">↶ отменить гол</button><button class="btn ok" data-a="mfinish" data-id="${esc(m.id)}">Завершить игру</button></div>
+  <p class="mute small" style="text-align:center">Гол: нажмите на имя игрока, который забил.</p>` : ''}
+  <div class="sides">${side(0, a)}${side(1, b)}</div>
+  ${last.length ? `<p class="mute small">Последние голы: ${last.map(q => esc(q.p || 'без автора')).join(', ')}</p>` : ''}</section>`;
+}
+const soundOn = () => ls.get('futsal-sound', false);
+const restOf = (g, m) => (g.teams || []).map((t, i) => i).filter(i => i !== m.a && i !== m.b).map(i => g.teams[i].n);
+function vSound() {
+  const on = soundOn(), g = game;
+  return `<section class="card snd"><span class="small">${on ? 'Свисток и голос играют на этом телефоне.' : 'Включите на телефоне, который стоит у колонки.'}<br><span class="mute">Беззвучный режим на телефоне нужно выключить.</span></span>
+  <button class="tgl ${on ? 'on' : ''}" data-a="snd">Звук: ${on ? 'вкл' : 'выкл'}</button><button class="tgl" data-a="sndtest">Проверить звук</button>
+  ${canScore() ? `<button class="tgl ${g.auto ? 'on' : ''}" data-a="auto">Авто-старт: ${g.auto ? 'вкл' : 'выкл'}</button>` : ''}
+  ${on ? vVoice() : ''}</section>`;
+}
+let vOpen = false;
+function vVoice() {
+  const l = ruVoices(), cur = ruVoice ? ruVoice.voiceURI : '', best = l.length ? vRank(l[0]) : 0;
+  const rate = +ls.get('futsal-rate', 1), pitch = +ls.get('futsal-pitch', 1);
+  return `<details class="vset" style="width:100%"${vOpen ? ' open' : ''}><summary class="small" style="cursor:pointer;min-height:40px;padding-top:8px">Настройки голоса</summary>
+  ${!('speechSynthesis' in window) ? '<p class="small">Этот браузер не умеет говорить голосом. Откройте сайт в Safari или Chrome.</p>'
+    : !l.length ? '<p class="small">В телефоне нет русского голоса. Скачайте его (инструкция ниже).</p>'
+    : `<label>Голос<select id="vsel">${l.map(v => `<option value="${esc(v.voiceURI)}"${v.voiceURI === cur ? ' selected' : ''}>${esc(vLabel(v))}</option>`).join('')}</select></label>`}
+  <label>Скорость: <b id="vrl">${rate.toFixed(2)}</b><input id="vrate" type="range" min="0.7" max="1.4" step="0.05" value="${rate}"></label>
+  <label>Высота голоса: <b id="vpl">${pitch.toFixed(2)}</b><input id="vpitch" type="range" min="0.7" max="1.4" step="0.05" value="${pitch}"></label>
+  <div class="row"><button class="btn sm" data-a="vtest">Прослушать</button><button class="btn ghost sm" data-a="vreset">Сбросить</button></div>
+  ${best < 2 ? `<p class="small mute">Голос звучит как робот? Скачайте хороший голос, это бесплатно.<br>iPhone: Настройки → Универсальный доступ → Устной контент → Голоса → Русский → <b>Милена (улучшенный)</b> или <b>Юрий (улучшенный)</b>.<br>Android: Настройки → Синтез речи → Google → русский → скачать голос высокого качества.<br>Потом перезагрузите сайт.</p>` : ''}</details>`;
+}
+function vBreak() {
+  const g = game, b = g.brk, ms = g.matches || [], last = ms.find(m => m.id === b.last), nx = ms.find(m => m.id === b.next && m.st === 'wait');
+  const T = i => g.teams[i] || {n: '?', c: '#888888'};
+  const res = last ? `<div class="res"><span><i class="sw" style="--tc:${safeColor(T(last.a).c)}"></i>${esc(T(last.a).n)}</span><b class="big">${cnt(last, 0)} : ${cnt(last, 1)}</b><span>${esc(T(last.b).n)}<i class="sw" style="--tc:${safeColor(T(last.b).c)}"></i></span></div>` : '';
+  if (!nx) return `<section class="board brk"><h2>Игра окончена</h2>${res}<div class="nx"><div class="teamsx">Все игры сыграны!</div><button class="btn" data-a="tab" data-t="table" style="margin-top:10px">Смотреть таблицу</button></div></section>`;
+  const rest = restOf(g, nx), wait = b.until > Date.now();
+  return `<section class="board brk"><h2>Игра окончена</h2>${res}
+  <div class="nx"><div class="lbl">Следующая игра</div><div class="teamsx"><i class="sw" style="--tc:${safeColor(T(nx.a).c)}"></i>${esc(T(nx.a).n)} — ${esc(T(nx.b).n)}<i class="sw" style="--tc:${safeColor(T(nx.b).c)}"></i></div>
+  ${rest.length ? `<div class="lbl">Отдыхают: ${esc(rest.join(', '))}</div>` : ''}</div>
+  ${wait ? `<div class="lbl" style="text-align:center;margin-top:10px">Смена команд</div><div class="cdn" data-cd="${b.until}">${left(b.until - Date.now())}</div>` : `<p class="lbl" style="text-align:center;margin-top:10px">Можно начинать</p>`}
+  ${g.auto ? '<p class="mute small" style="text-align:center">Авто-старт включён: игра начнётся сама.</p>' : ''}
+  ${canScore() ? `<div class="row ctl"><button class="btn" data-a="mstart" data-id="${esc(nx.id)}">Начать сейчас</button></div>` : ''}</section>`;
+}
+function vGames() {
+  const g = game, n = nT(g), ms = g.matches || [];
+  if (!n) return '<section class="card"><p>Расписание появится после жеребьёвки.</p></section>';
+  const cs = canScore(), live = ms.find(m => m.st === 'live'), nextW = ms.findIndex(m => m.st === 'wait'), per = BASE[n].length;
+  const T = i => g.teams[i] || {n: '?', c: '#888888', p: []};
+  const endT = mTime(g, ms.length) - chsOf(g) * 1000;
+  return `${live ? vLive(live) : g.brk ? vBreak() : ''}${vSound()}
+  <section class="card"><h2>Расписание</h2><p class="mute small">${ms.length} игр · по ${gmOf(g)} мин + ${chsOf(g)} сек смена · конец около ${fmtT(endT)}</p>
+  <ol class="sched">${ms.map((m, i) => { const a = T(m.a), b = T(m.b);
+    const btn = !cs ? '' : m.st === 'wait' && i === nextW && !live ? `<button class="btn sm" data-a="mstart" data-id="${esc(m.id)}">Начать</button>` : m.st === 'done' ? `<button class="lnk" data-a="mreopen" data-id="${esc(m.id)}">исправить</button>` : '';
+    return `${i % per === 0 && ms.length > per ? `<li class="circ">Круг ${i / per + 1}</li>` : ''}<li class="m ${m.st}"><time>${fmtT(mTime(g, i))}</time><span class="vs"><i class="sw" style="--tc:${safeColor(a.c)}"></i>${esc(a.n)} <span class="mute">—</span> <i class="sw" style="--tc:${safeColor(b.c)}"></i>${esc(b.n)}</span>${m.st === 'wait' ? '' : `<b class="sc">${cnt(m, 0)} : ${cnt(m, 1)}</b>`}${m.st === 'live' ? '<span class="tag live">идёт</span>' : ''}${btn}</li>`; }).join('')}</ol>
+  ${cs ? `<div class="row"><button class="btn ghost sm" data-a="madd">+ игра</button><button class="btn ghost sm" data-a="mdel">− игра</button></div>
+    <div class="row"><label style="margin:0;display:flex;align-items:center;gap:6px">Игра<select id="gmq" style="width:auto">${[0, 4, 5, 6, 7, 8, 10, 12, 15].map(x => `<option value="${x}"${(g.gm || 0) === x ? ' selected' : ''}>${x ? x + ' мин' : 'авто (' + gmOf({...g, gm: 0}) + ' мин)'}</option>`).join('')}</select></label>
+    <label style="margin:0;display:flex;align-items:center;gap:6px">Смена<select id="chq" style="width:auto">${[15, 20, 30, 45, 60, 90, 120, 180].map(x => `<option value="${x}"${chsOf(g) === x ? ' selected' : ''}>${x} сек</option>`).join('')}</select></label></div>`
+    : '<p class="mute small">Счёт ведут те, у кого есть PIN игры.</p>'}</section>`;
+}
+function vTable() {
+  const g = game;
+  if (!nT(g)) return '<section class="card"><p>Таблица появится после жеребьёвки.</p></section>';
+  const rows = table(g), ms = g.matches || [], done = ms.filter(m => m.st === 'done').length, sc = scorers(g);
+  const champ = done && done === ms.length ? `<div class="champ"><small>Чемпион вечера</small>${esc(rows[0].t.n)}</div>` : '';
+  return `${champ}<section class="card"><h2>Таблица</h2><p class="mute small">Сыграно ${done} из ${ms.length}</p>
+  <div class="scroll"><table class="tbl"><thead><tr><th>#</th><th class="l">Команда</th><th>И</th><th>В</th><th>Н</th><th>П</th><th>Мячи</th><th>±</th><th>О</th></tr></thead><tbody>
+  ${rows.map((r, k) => `<tr class="${k === 0 && done ? 'lead' : ''}"><td>${k + 1}</td><td class="l"><i class="sw" style="--tc:${safeColor(r.t.c)}"></i>${esc(r.t.n)}</td><td>${r.P}</td><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td><td>${r.F}–${r.A}</td><td>${r.F - r.A > 0 ? '+' : ''}${r.F - r.A}</td><td><b>${r.Pts}</b></td></tr>`).join('')}
+  </tbody></table></div>
+  <p class="mute small">Победа — 3 очка, ничья — 1. Если очков поровну: сначала личные встречи, потом разница мячей, потом больше забитых.</p></section>
+  <section class="card"><h2>Бомбардиры</h2>${sc.length ? `<ol class="plist">${sc.map(s => `<li><span><i class="sw" style="--tc:${safeColor((g.teams[s.t] || {}).c)}"></i>${esc(s.name)}</span><b>${s.g}</b></li>`).join('')}</ol>` : '<p class="mute">Голов пока нет.</p>'}</section>`;
+}
+
+/* ---------- анимация жеребьёвки ---------- */
+function maybeAnim(force) {
+  if (tab !== 'teams' || !game || !game.drawnAt) return;
+  const k = 'futsal-seen-' + R.g;
+  if (!force && ls.get(k, 0) === game.drawnAt) return;
+  ls.set(k, game.drawnAt);
+  const cols = [...document.querySelectorAll('.team ol')].map(o => [...o.children]);
+  const seq = [], mx = Math.max(0, ...cols.map(c => c.length));
+  for (let i = 0; i < mx; i++) cols.forEach(c => c[i] && seq.push(c[i]));
+  seq.forEach(el => el.classList.add('hid'));
+  seq.forEach((el, i) => setTimeout(() => el.classList.replace('hid', 'show'), 400 + i * 300));
+}
+
+/* ---------- окна и подсказки ---------- */
+let tt;
+function toast(m) { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
+let mcb = null;
+function modal(html, cb) { const m = document.getElementById('modal'); document.getElementById('mbox').innerHTML = html; m.hidden = false; mcb = cb; const f = m.querySelector('input'); if (f) { f.focus(); if (f.readOnly) f.select(); } }
+function closeModal(v) { document.getElementById('modal').hidden = true; const c = mcb; mcb = null; if (c) c(v); }
+function ask(text, yes) { return new Promise(ok => modal(`<p>${esc(text)}</p><div class="row"><button class="btn" data-m="1">${esc(yes || 'Да')}</button><button class="btn ghost" data-m="0">Отмена</button></div>`, v => ok(v === '1'))); }
+async function copy(u) {
+  try { await navigator.clipboard.writeText(u); toast('Ссылка скопирована'); }
+  catch (e) { modal(`<p>Скопируйте ссылку:</p><input value="${esc(u)}" readonly><div class="row"><button class="btn" data-m="0">Готово</button></div>`, () => {}); }
+}
+function pinModal() {
+  modal(`<h2>Вход по PIN</h2><p class="mute small">PIN игры — чтобы вести счёт. PIN админа — для всего остального.</p><input id="pinIn" type="password" inputmode="numeric" maxlength="8" autocomplete="off"><div class="row"><button class="btn" data-m="ok">Войти</button><button class="btn ghost" data-m="0">Отмена</button></div>`,
+    async v => { if (v == null || v === '0' && !document.getElementById('pinIn')) return; if (v === '0') return; const ok = await joinRole(String(v).trim()); toast(ok ? 'Готово, PIN принят' : 'Неверный PIN'); });
+}
+async function joinRole(pin) {
+  const p = `clubs/${R.c}/members/${S.uid}`;
+  if (!pin) return false;
+  if (S.local) {
+    const s = await S.get(`clubs/${R.c}/secret/pins`) || {};
+    const r = pin === s.admin ? 'admin' : pin === s.score ? 'score' : null;
+    if (!r) return false; await S.set(p, {role: r, pin}); return true;
+  }
+  for (const r of ['admin', 'score']) { try { await S.set(p, {role: r, pin}); return true; } catch (e) {} }
+  return false;
+}
+
+/* ---------- звук: свисток, сигналы, голос ---------- */
+const pick = a => a[Math.floor(Math.random() * a.length)];
+let ruVoice = null;
+/* голоса: премиум > улучшенный > обычный */
+const vRank = v => { const t = (v.name + ' ' + v.voiceURI).toLowerCase(); return /premium|премиум/.test(t) ? 3 : /enhanced|улучш|natural|neural|online/.test(t) ? 2 : 1; };
+const vLabel = v => `${v.name}${vRank(v) === 3 ? ' — премиум' : vRank(v) === 2 ? ' — улучшенный' : ''}`;
+function ruVoices() { try { return speechSynthesis.getVoices().filter(x => /^ru/i.test(x.lang)).sort((a, b) => vRank(b) - vRank(a) || a.name.localeCompare(b.name)); } catch (e) { return []; } }
+function pickVoice() { const l = ruVoices(), want = ls.get('futsal-voice', ''); ruVoice = l.find(v => v.voiceURI === want) || l[0] || null; }
+try { speechSynthesis.onvoiceschanged = () => { pickVoice(); if (tab === 'games') render(); }; pickVoice(); } catch (e) {}
+function say(text) {
+  if (!soundOn() || !text) return;
+  try { if (speechSynthesis.paused) speechSynthesis.resume(); const u = new SpeechSynthesisUtterance(text); u.lang = 'ru-RU'; if (ruVoice) u.voice = ruVoice; u.rate = +ls.get('futsal-rate', 1); u.pitch = +ls.get('futsal-pitch', 1); u.volume = 1; speechSynthesis.speak(u); } catch (e) {}
+}
+/* Звуки делаем как обычные аудиофайлы (WAV): так они играют и в беззвучном режиме iPhone */
+function wav(fn0, dur0) {
+  const LEAD = .3, fn = t => t < LEAD ? 0 : fn0(t - LEAD), dur = dur0 + LEAD;
+  const sr = 22050, n = Math.floor(sr * dur), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, fn(i / sr))) * 30000, true);
+  const u8 = new Uint8Array(buf); let bin = '';
+  for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
+  return 'data:audio/wav;base64,' + btoa(bin);
+}
+const segEnv = (t, segs) => { let s0 = 0; for (const d of segs) { if (t >= s0 && t < s0 + d) { const x = t - s0; return Math.min(1, x / .02, (d - x) / .04); } s0 += d + .12; } return 0; };
+const segLen = segs => segs.reduce((a, d) => a + d + .12, 0);
+const whistleWav = segs => wav(t => segEnv(t, segs) * (.8 * Math.sin(2 * Math.PI * 2850 * t + 7 * Math.sin(2 * Math.PI * 32 * t)) + .12 * (Math.random() * 2 - 1)), segLen(segs));
+const toneWav = (f, segs) => wav(t => segEnv(t, segs) * (.75 * Math.sin(2 * Math.PI * f * t) + .25 * Math.sin(4 * Math.PI * f * t)), segLen(segs));
+const SFXDEF = {ws: () => whistleWav([.6]), wr: () => whistleWav([.3]), wf: () => whistleWav([.35, .35, 1.1]), bp: () => toneWav(1100, [.35]), b2: () => toneWav(1100, [.3, .3]), gl: () => toneWav(1500, [.3])};
+const SFX = {}, SFXB = {}; let recEl = null, actx = null, sndErr = '';
+function unlockAudio() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  if (!recEl) { recEl = new Audio(); recEl.preload = 'auto'; }
+  for (const k in SFXDEF) if (!SFX[k]) { try { SFX[k] = new Audio(SFXDEF[k]()); SFX[k].preload = 'auto'; } catch (e) {} }
+  if (!audio) audio = true;
+  /* запасной способ: Web Audio */
+  try { if (!actx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) actx = new AC(); }
+    if (actx) { actx.resume(); const b = actx.createBuffer(1, 1, 22050), src = actx.createBufferSource(); src.buffer = b; src.connect(actx.destination); src.start(0); } } catch (e) {}
+  for (const k in SFXDEF) if (!SFXB[k] && SFX[k] && actx) {
+    try { const b64 = SFX[k].src.split(',')[1], bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      SFXB[k] = 'loading'; const ok = b => { SFXB[k] = b; }, no = () => { SFXB[k] = null; };
+      const pr = actx.decodeAudioData(u8.buffer, ok, no); if (pr && pr.then) pr.then(ok, no); } catch (e) {}
+  }
+  /* разблокировать каждый звук нажатием (нужно для iPhone) */
+  for (const el of [...Object.values(SFX), recEl]) {
+    if (el._ok) continue;
+    try { el.muted = true; const pr = el.play(); const done = () => { el.pause(); el.currentTime = 0; el.muted = false; el._ok = true; };
+      if (pr && pr.then) pr.then(done, () => { el.muted = false; }); else done(); } catch (e) { el.muted = false; }
+  }
+}
+function sfxWA(k) {
+  const b = SFXB[k]; if (!actx || !b || b === 'loading') return false;
+  try { actx.resume(); const src = actx.createBufferSource(); src.buffer = b; src.connect(actx.destination); src.start(0); return true; } catch (e) { sndErr = 'WA: ' + (e.name || e); return false; }
+}
+function sfx(k) {
+  if (!soundOn()) return;
+  const el = SFX[k];
+  if (!el) { sfxWA(k); return; }
+  try { el.muted = false; el.currentTime = 0; const pr = el.play();
+    if (pr && pr.catch) pr.catch(e => { sndErr = 'audio: ' + (e.name || e); console.warn('звук', e); sfxWA(k); }); }
+  catch (e) { sndErr = 'audio: ' + (e.name || e); sfxWA(k); }
+}
+async function playRec(k, force) {
+  if (!force && !soundOn()) return false;
+  const r = sounds[k]; if (!r || !r.src || !recEl) return false;
+  try {
+    recEl.muted = false; recEl.src = r.src; recEl.currentTime = 0;
+    await recEl.play();
+    await new Promise(ok => { const f = () => { recEl.removeEventListener('ended', f); ok(); }; recEl.addEventListener('ended', f); setTimeout(f, 12000); });
+    return true;
+  } catch (e) { console.warn(e); return false; }
+}
+const NUM = ['ноль', 'один', 'два', 'три', 'четыре', 'пять', 'шесть', 'семь', 'восемь', 'девять', 'десять', 'одиннадцать', 'двенадцать'];
+const nw = n => NUM[n] || String(n);
+const PH = {
+  start: v => pick([`${v.a} и ${v.b}. Поехали!`, `Начали! ${v.a} и ${v.b}.`, `Мяч в игре! Поехали!`, `Свисток! ${v.a} и ${v.b} начинают.`]),
+  minute: () => pick(['Осталась минута!', 'Минута до конца!', 'Последняя минута. Давим!', 'Минута! Всё решается сейчас.']),
+  last: () => 'Последняя атака!',
+  goal: v => v.p ? pick([`Гол! ${v.p}!`, `${v.p}... и гол!`, `Забивает ${v.p}!`, `И это гол! ${v.p}!`, `Есть! ${v.p} забивает!`]) : pick(['Гол!', 'И это гол!']),
+  end: v => v.w ? pick([`Конец игры. ${v.w} побеждают, ${v.s}!`, `Финальный свисток! ${v.w} сильнее, ${v.s}.`, `Всё! ${v.w} забирают игру, ${v.s}!`]) : pick([`Конец игры. Ничья, ${v.s}.`, `Ничья! ${v.s}. Хорошая была игра.`])
+};
+const TAIL = {start: v => `${v.a} и ${v.b}.`, goal: v => `${v.p}!`, end: v => v.w ? `${v.w} побеждают, ${v.s}!` : `Ничья, ${v.s}.`};
+async function announce(kind, v) {
+  if (!soundOn()) return;
+  if (sounds[kind] && await playRec(kind)) { if (TAIL[kind]) say(TAIL[kind](v || {})); }
+  else say(PH[kind](v || {}));
+}
+async function keepAwake() { try { if (soundOn() && navigator.wakeLock && document.visibilityState === 'visible') wake = await navigator.wakeLock.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && soundOn() && R.g) keepAwake(); });
+
+/* что изменилось в игре: голы, конец игры */
+function onGame(o, g) {
+  if (!o || !g || !soundOn() || !g.teams) return;
+  const om = (o.matches || []), nm = (g.matches || []);
+  for (const m of nm) {
+    const p = om.find(x => x.id === m.id); if (!p) continue;
+    if (m.st === 'live' && p.st === 'live' && (m.goals || []).length > (p.goals || []).length) {
+      const q = m.goals[m.goals.length - 1]; announce('goal', {p: q.p});
+    }
+    if (p.st === 'live' && m.st === 'done') {
+      const A = g.teams[m.a].n, B = g.teams[m.b].n, x = cnt(m, 0), y = cnt(m, 1);
+      sfx('wf');
+      setTimeout(async () => {
+        await announce('end', {w: x > y ? A : y > x ? B : '', s: `${nw(Math.max(x, y))}-${nw(Math.min(x, y))}`});
+        const nx = g.brk && nm.find(z => z.id === g.brk.next && z.st === 'wait');
+        if (nx) { const r = restOf(g, nx); say(`Дальше играют ${g.teams[nx.a].n} и ${g.teams[nx.b].n}.${r.length ? ' ' + r.join(' и ') + (r.length > 1 ? ' отдыхают.' : ' отдыхают.') : ''}`); }
+        else say('Это была последняя игра вечера. Спасибо всем!');
+      }, 2200);
+    }
+  }
+}
+/* сигналы по таймеру: вызывается каждые полсекунды */
+function timerEvents(live, t, rem) {
+  const running = !!(t && t.end), cur = {mid: live ? live.id : null, running, rem};
+  const p = prevT; prevT = cur;
+  if (!p || !live || p.mid !== cur.mid) {
+    if (p && live && running && rem > gmOf(game) * 60 - 3) { sfx('ws'); announce('start', {a: game.teams[live.a].n, b: game.teams[live.b].n}); }
+    return;
+  }
+  if (running && !p.running) { sfx(rem > gmOf(game) * 60 - 3 ? 'ws' : 'wr'); if (rem > gmOf(game) * 60 - 3) announce('start', {a: game.teams[live.a].n, b: game.teams[live.b].n}); return; }
+  if (!running || !p.running) return;
+  const cross = s => p.rem > s && rem <= s;
+  if (cross(60) && gmOf(game) * 60 > 70) { sfx('b2'); announce('minute'); }
+  if (cross(5)) announce('last');
+  for (const s of [3, 2, 1]) if (cross(s)) sfx('bp');
+  if (cross(0)) {
+    if (canScore()) finishMatch(live.id, true).catch(e => console.warn(e));
+    else sfx('wf');
+  }
+}
+function startMatch(id) {
+  return mut(g => {
+    const m = findM(g, id); if (!m || m.st !== 'wait') return false;
+    g.matches.forEach(x => { if (x.st === 'live') x.st = 'done'; });
+    m.st = 'live'; g.brk = null;
+    g.timer = {m: m.id, end: Date.now() + gmOf(g) * 60000 + 600, left: gmOf(g) * 60};
+  });
+}
+function finishMatch(id, byTimer) {
+  return mut(g => {
+    const m = findM(g, id); if (!m || m.st !== 'live') return false;
+    m.st = 'done'; if (g.timer && g.timer.m === m.id) g.timer = null;
+    const nx = g.matches.find(x => x.st === 'wait');
+    g.brk = {last: m.id, next: nx ? nx.id : null, until: Date.now() + chsOf(g) * 1000};
+  });
+}
+const REC = [['start', 'Начало игры', 'потом голос назовёт команды'], ['minute', 'Осталась 1 минута', ''], ['last', 'Последняя атака (5 сек)', ''], ['goal', 'Гол', 'потом голос назовёт игрока'], ['end', 'Конец игры', 'потом голос назовёт счёт']];
+function recCard() {
+  return `<section class="card"><h2>Свои записи голоса</h2><p class="mute small">Запишите на телефон короткую фразу (до 10 секунд) и загрузите. Она будет звучать вместо голоса телефона.</p>
+  ${REC.map(([k, t, h]) => `<div class="recrow"><span><b>${t}</b><br><small class="mute">${sounds[k] ? 'своя запись' : 'голос телефона'}${h ? ' · ' + h : ''}</small></span>
+  <label class="btn ghost sm upl">${sounds[k] ? 'Заменить' : 'Загрузить'}<input type="file" accept="audio/*" data-rec="${k}"></label>
+  ${sounds[k] ? `<button class="btn ghost sm" data-a="recplay" data-k="${k}">Слушать</button><button class="x" data-a="recdel" data-k="${k}" aria-label="Удалить">×</button>` : ''}</div>`).join('')}</section>`;
+}
+function uploadRec(inp) {
+  const f = inp.files && inp.files[0], k = inp.dataset.rec; inp.value = '';
+  if (!f || !REC.some(r => r[0] === k)) return;
+  if (f.size > 600 * 1024) return toast('Файл большой. Нужна запись до 10 секунд.');
+  const rd = new FileReader();
+  rd.onload = () => S.set(`clubs/${R.c}/sounds/${k}`, {src: String(rd.result), name: f.name.slice(0, 60), at: Date.now()}).then(() => toast('Запись загружена'), () => toast('Не получилось загрузить'));
+  rd.readAsDataURL(f);
+}
+
+/* ---------- действия ---------- */
+const mut = fn => S.tx(gPath(), g => { if (!g) return null; const c = JSON.parse(JSON.stringify(g)); return fn(c) === false ? null : c; });
+const findM = (g, id) => (g.matches || []).find(m => m.id === id);
+function readForm(p) {
+  const q = k => document.getElementById(p + k).value;
+  const start = new Date(q('s')).getTime();
+  if (!start) { toast('Укажите время начала'); return null; }
+  const dur = Math.round(+q('d'));
+  if (!(dur >= 10 && dur <= 600)) { toast('Длина вечера: от 10 до 600 минут'); return null; }
+  return {title: q('t').trim().slice(0, 40) || 'Футзал', place: q('p').trim().slice(0, 60), start, dur, tc: +q('n') || 0, gm: +q('g') || 0, chs: Math.max(0, Math.min(600, Math.round(+q('c') || 0)))};
+}
+const clearDrafts = p => Object.keys(drafts).forEach(k => { if (k.startsWith(p)) delete drafts[k]; });
+async function doDraw(auto) {
+  const pl = signups.map(s => ({id: s.id, name: s.name}));
+  if (pl.length < 4) { if (!auto) toast('Мало игроков: нужно хотя бы 4'); return; }
+  const r = await S.tx(gPath(), g => {
+    if (!g || (auto && g.status !== 'reg')) return null;
+    const n = Math.max(2, Math.min(g.tc || autoTC(pl.length), 4, Math.floor(pl.length / 2)));
+    return {...g, teams: deal(pl, n, stars, fixes), matches: makeMatches(g, n), status: 'drawn', drawnAt: Date.now(), ...(auto ? {} : {timer: null})};
+  });
+  if (r) { tab = 'teams'; sel = null; ls.set('futsal-seen-' + R.g, 0); paint(); }
+}
+async function act(a, d) {
+  switch (a) {
+    case 'mkclub': {
+      const n = (drafts.cn || '').trim(), pa = (drafts.cpa || '').trim(), ps = (drafts.cps || '').trim();
+      if (!n) return toast('Впишите название клуба');
+      if (!/^\d{4,8}$/.test(pa) || !/^\d{4,8}$/.test(ps)) return toast('PIN — от 4 до 8 цифр');
+      if (pa === ps) return toast('PIN-коды должны быть разными');
+      const c = rid();
+      await S.set(`clubs/${c}`, {name: n.slice(0, 40), owner: S.uid, created: Date.now()});
+      await S.set(`clubs/${c}/secret/pins`, {admin: pa, score: ps});
+      await S.set(`clubs/${c}/members/${S.uid}`, {role: 'admin', pin: pa});
+      clearDrafts('c'); rememberClub(c, n); location.hash = 'c=' + c; return;
+    }
+    case 'newg': showNew = !showNew; return paint();
+    case 'mkgame': {
+      const f = readForm('ng'); if (!f) return;
+      const id = rid();
+      await S.set(`clubs/${R.c}/games/${id}`, {...f, drawAt: f.start - 3600e3, status: 'reg', teams: [], matches: [], timer: null, created: Date.now()});
+      clearDrafts('ng'); location.hash = `c=${R.c}&g=${id}`; return;
+    }
+    case 'setg': showSet = !showSet; clearDrafts('eg'); return paint();
+    case 'saveg': {
+      const f = readForm('eg'); if (!f) return;
+      await mut(g => { Object.assign(g, f, {drawAt: f.start - 3600e3}); });
+      clearDrafts('eg'); showSet = false; autoTried = null; paint(); return toast('Сохранено');
+    }
+    case 'delg': if (await ask('Удалить эту игру совсем?', 'Удалить')) { await S.del(gPath()); location.hash = 'c=' + R.c; } return;
+    case 'pins': showPins = !showPins; return paint();
+    case 'savepins': {
+      const pa = (drafts.npa || '').trim(), ps = (drafts.nps || '').trim();
+      if (!/^\d{4,8}$/.test(pa) || !/^\d{4,8}$/.test(ps)) return toast('PIN — от 4 до 8 цифр');
+      if (pa === ps) return toast('PIN-коды должны быть разными');
+      await S.set(`clubs/${R.c}/secret/pins`, {admin: pa, score: ps});
+      await S.set(`clubs/${R.c}/members/${S.uid}`, {role: 'admin', pin: pa});
+      clearDrafts('np'); showPins = false; paint(); return toast('PIN-коды обновлены');
+    }
+    case 'tab': tab = d.t; sel = null; return paint();
+    case 'copy': return copy(d.u);
+    case 'pin': return pinModal();
+    case 'logout': await S.del(`clubs/${R.c}/members/${S.uid}`); return toast('Вы вышли из режима PIN');
+    case 'sign': {
+      const nm = String(drafts.nm ?? ls.get('futsal-name', '')).trim().slice(0, 40);
+      if (!nm) return toast('Впишите имя');
+      if (signups.some(s => key(s.name) === key(nm) && s.id !== S.uid)) return toast('Такое имя уже есть — добавьте фамилию');
+      ls.set('futsal-name', nm);
+      await S.set(`${gPath()}/signups/${S.uid}`, {name: nm, at: Date.now()});
+      return toast('Записал! До встречи на поле');
+    }
+    case 'addp': {
+      const nm = (drafts.an || '').trim().slice(0, 40); if (!nm) return toast('Впишите имя игрока');
+      if (signups.some(s => key(s.name) === key(nm))) return toast('Такой игрок уже есть');
+      await S.set(`${gPath()}/signups/${rid()}`, {name: nm, at: Date.now()});
+      drafts.an = ''; return paint();
+    }
+    case 'unsign':
+      if (d.id !== S.uid && !(await ask('Убрать игрока из списка?', 'Убрать'))) return;
+      return S.del(`${gPath()}/signups/${d.id}`);
+    case 'star': {
+      const k = key(d.n), m = {...stars}, v = ((m[k] || 0) + 1) % 3;
+      if (v) m[k] = v; else delete m[k];
+      stars = m; paint();
+      return S.set(`clubs/${R.c}/meta/stars`, {map: m, fix: fixes});
+    }
+    case 'fix': {
+      const k = key(d.n), f = {...fixes}, cur = f[k] == null ? -1 : f[k], v = cur + 1;
+      if (v >= TEAM.length) delete f[k]; else f[k] = v;
+      fixes = f; paint();
+      return S.set(`clubs/${R.c}/meta/stars`, {map: stars, fix: f});
+    }
+    case 'draw': return doDraw(false);
+    case 'redraw': if (await ask('Перебросить команды заново? Счёт всех игр обнулится.', 'Перебросить')) await doDraw(false); return;
+    case 'tc': {
+      const v = +d.v;
+      if (nT(game)) { if (!(await ask('Поменять число команд? Команды перебросятся заново, счёт обнулится.', 'Поменять'))) return; await mut(g => { g.tc = v; }); game.tc = v; return doDraw(false); }
+      return mut(g => { g.tc = v; });
+    }
+    case 'anim': if (tab !== 'teams') { tab = 'teams'; paint(); } return setTimeout(() => maybeAnim(true), 30);
+    case 'pick': {
+      const t = +d.t, i = +d.i;
+      if (!sel) { sel = {t, i}; return paint(); }
+      if (sel.t === t && sel.i === i) { sel = null; return paint(); }
+      const s0 = sel; sel = null;
+      if (s0.u) { const s = signups.find(x => x.id === s0.u); if (!s) return paint(); return mut(g => { g.teams[t].p[i] = {id: s.id, name: s.name}; }); }
+      return mut(g => { const x = g.teams[s0.t].p[s0.i], y = g.teams[t].p[i]; if (!x || !y) return false; g.teams[s0.t].p[s0.i] = y; g.teams[t].p[i] = x; });
+    }
+    case 'pickf': sel = sel && sel.u === d.id ? null : {u: d.id}; return paint();
+    case 'moveto': {
+      const t = +d.t, s0 = sel; sel = null; if (!s0) return;
+      if (s0.u) { const s = signups.find(x => x.id === s0.u); if (!s) return paint(); return mut(g => { g.teams[t].p.push({id: s.id, name: s.name}); }); }
+      return mut(g => { if (s0.t === t) return false; const [x] = g.teams[s0.t].p.splice(s0.i, 1); if (!x) return false; g.teams[t].p.push(x); });
+    }
+    case 'rmp': { const s0 = sel; sel = null; if (!s0 || s0.t == null) return paint(); return mut(g => { g.teams[s0.t].p.splice(s0.i, 1); }); }
+    case 'mstart': return startMatch(d.id);
+    case 'tgo': return mut(g => { const t = g.timer && g.timer.m === d.id ? g.timer : {m: d.id, left: gmOf(g) * 60}; g.timer = {m: d.id, end: Date.now() + Math.max(0, t.left) * 1000, left: t.left}; });
+    case 'tpause': return mut(g => { const t = g.timer; if (!t || !t.end) return false; t.left = Math.max(0, Math.round((t.end - Date.now()) / 1000)); t.end = null; });
+    case 'tplus': return mut(g => { const t = g.timer; if (!t) return false; if (t.end) t.end = Math.max(t.end, Date.now()) + 60000; else t.left = Math.max(0, t.left) + 60; });
+    case 'mfinish': return finishMatch(d.id);
+    case 'snd': {
+      const on = !soundOn(); ls.set('futsal-sound', on);
+      if (on) { unlockAudio(); pickVoice(); setTimeout(() => sfx('wr'), 150); say('Звук включён'); keepAwake(); }
+      else { try { speechSynthesis.cancel(); } catch (e) {} if (wake) { wake.release().catch(() => {}); wake = null; } }
+      return paint();
+    }
+    case 'auto': return mut(g => { g.auto = !g.auto; });
+    case 'recplay': unlockAudio(); return playRec(d.k, true);
+    case 'vtest': try { speechSynthesis.cancel(); } catch (e) {} say(pick(['Гол! Ерлан!', 'Осталась минута!']) + ' ' + PH.end({w: 'Красные', s: 'три-два'})); return;
+    case 'vreset': ls.set('futsal-rate', 1); ls.set('futsal-pitch', 1); ls.set('futsal-voice', ''); pickVoice(); return paint();
+    case 'sndtest': {
+      unlockAudio(); pickVoice();
+      if (!soundOn()) { ls.set('futsal-sound', true); keepAwake(); paint(); }
+      sndErr = '';
+      setTimeout(() => sfx('ws'), 150);
+      setTimeout(() => { if (sndErr) toast('Свисток не проигрался (' + sndErr + '). Откройте сайт в Safari, а не в приложении.'); }, 1000);
+      const hasTTS = 'speechSynthesis' in window;
+      setTimeout(() => say('Проверка звука. Последняя атака!'), 1100);
+      [4500, 5500, 6500].forEach(ms => setTimeout(() => sfx('bp'), ms));
+      if (!hasTTS) toast('Свисток есть, но этот браузер не умеет говорить голосом. Откройте сайт в Safari или Chrome.');
+      else setTimeout(() => { pickVoice(); if (!ruVoice) toast('Нет русского голоса в телефоне. Будет только свисток или свои записи.'); }, 1500);
+      return;
+    }
+    case 'recdel': if (await ask('Удалить эту запись? Вместо неё будет голос телефона.', 'Удалить')) await S.del(`clubs/${R.c}/sounds/${d.k}`); return;
+    case 'mreopen': if (!(await ask('Открыть эту игру, чтобы исправить счёт?', 'Открыть'))) return;
+      return mut(g => { g.matches.forEach(x => { if (x.st === 'live') x.st = 'done'; }); const m = findM(g, d.id); if (!m) return false; m.st = 'live'; g.timer = null; g.brk = null; });
+    case 'goal': {
+      await mut(g => { const m = findM(g, d.id); if (!m || m.st !== 'live') return false; m.goals.push({tm: +d.s, p: d.p || ''}); });
+      return toast(d.p ? `Гол! ${d.p}` : 'Гол!');
+    }
+    case 'mundo': return mut(g => { const m = findM(g, d.id); if (!m || !m.goals.length) return false; m.goals.pop(); });
+    case 'madd': return mut(g => { const [a2, b2] = pairAt(g.teams.length, g.matches.length); g.matches.push({id: rid(), a: a2, b: b2, st: 'wait', goals: []}); });
+    case 'mdel': return mut(g => { for (let i = g.matches.length - 1; i >= 0; i--) if (g.matches[i].st === 'wait') { g.matches.splice(i, 1); return; } return false; });
+  }
+}
+
+/* ---------- события ---------- */
+document.addEventListener('click', async e => {
+  const mb = e.target.closest('[data-m]');
+  if (mb) { const inp = document.querySelector('#mbox input:not([readonly])'); return closeModal(mb.dataset.m === 'ok' ? (inp ? inp.value : '') : mb.dataset.m); }
+  if (e.target.id === 'modal') return closeModal(null);
+  const b = e.target.closest('[data-a]');
+  if (!b) return;
+  unlockAudio();
+  try { await act(b.dataset.a, b.dataset); }
+  catch (err) { console.warn(err); toast(err && err.code === 'permission-denied' ? 'Нет доступа. Нужен PIN.' : 'Не получилось. Проверьте интернет.'); }
+});
+document.addEventListener('input', e => {
+  const t = e.target; if (!t.id || !app.contains(t)) return;
+  if (t.id === 'vrate' || t.id === 'vpitch') { ls.set(t.id === 'vrate' ? 'futsal-rate' : 'futsal-pitch', +t.value); const l = document.getElementById(t.id === 'vrate' ? 'vrl' : 'vpl'); if (l) l.textContent = (+t.value).toFixed(2); return; }
+  drafts[t.id] = t.value;
+});
+document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('vset')) vOpen = e.target.open; }, true);
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.rec) return uploadRec(t);
+  if (!t.id || !app.contains(t)) return;
+  drafts[t.id] = t.value;
+  if (t.id === 'gmq') mut(g => { g.gm = +t.value; }).catch(() => toast('Нет доступа. Нужен PIN.'));
+  if (t.id === 'vsel') { ls.set('futsal-voice', t.value); pickVoice(); try { speechSynthesis.cancel(); } catch (e) {} say('Привет! Я буду комментировать игру.'); return; }
+  if (t.id === 'chq') mut(g => { g.chs = +t.value; }).catch(() => toast('Нет доступа. Нужен PIN.'));
+});
+document.addEventListener('keydown', e => {
+  const id = e.target.id;
+  if (e.key === 'Enter') {
+    if (id === 'pinIn') { e.preventDefault(); return closeModal(e.target.value); }
+    const map = {nm: 'sign', an: 'addp'};
+    if (map[id]) { e.preventDefault(); act(map[id], {}).catch(() => toast('Не получилось. Проверьте интернет.')); }
+  }
+  if (e.key === 'Escape' && !document.getElementById('modal').hidden) closeModal(null);
+});
+
+/* ---------- каждую полсекунды: таймеры и авто-жеребьёвка ---------- */
+setInterval(() => {
+  const now = Date.now();
+  document.querySelectorAll('[data-cd]').forEach(e => { e.textContent = left(+e.dataset.cd - now); });
+  if (game && R.g && game.status === 'reg' && sigOk && starsOk && now >= game.drawAt && signups.length >= 4 && autoTried !== R.g + game.drawAt) {
+    autoTried = R.g + game.drawAt; doDraw(true).catch(err => console.warn(err));
+  }
+  const c = document.querySelector('[data-clock]');
+  if (c && game) {
+    const live = (game.matches || []).find(m => m.st === 'live');
+    const t = game.timer && live && game.timer.m === live.id ? game.timer : null;
+    c.textContent = clockTxt(t, game); c.classList.toggle('over', remOf(t, game) <= 0);
+  }
+  if (game && R.g && nT(game)) {
+    const live = (game.matches || []).find(m => m.st === 'live');
+    const t = game.timer && live && game.timer.m === live.id ? game.timer : null;
+    timerEvents(live, t, remOf(t, game));
+    if (!live && game.auto && game.brk && game.brk.next && canScore() && now >= game.brk.until && autoStartTried !== game.brk.until) {
+      autoStartTried = game.brk.until; startMatch(game.brk.next).catch(e => console.warn(e));
+    }
+  }
+}, 500);
+
+/* ---------- запуск ---------- */
+(async () => {
+  const has = !!(CFG.apiKey && CFG.projectId);
+  try { S = has ? await fireStore(CFG) : localStore(); }
+  catch (e) { console.warn(e); app.innerHTML = `<section class="card"><h2>Не удалось подключиться</h2><p>Проверьте интернет и настройки Firebase в начале файла.</p><p class="mute small">${esc(e.code || e.message || e)}</p></section>`; return; }
+  document.getElementById('demo').hidden = has;
+  window.addEventListener('hashchange', route);
+  route();
+})();
+}
+</script>
+</body>
+</html>
