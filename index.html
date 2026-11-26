@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Футзал — турнир</title>
-<meta name="description" content="Записывайся на игру: команды, расписание, таймер, счёт и таблица.">
+<title>Galacticos FC — футзал</title>
+<meta name="description" content="Galacticos FC — еженедельный футзал. ALMAU, Розыбакиева 227. Записывайся на игру.">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Футзал">
-<meta property="og:title" content="Футзал — записывайся на игру">
+<meta property="og:site_name" content="Galacticos FC">
+<meta property="og:title" content="Galacticos FC — записывайся на игру">
 <meta property="og:description" content="Жми «Я иду». Команды поделятся сами за час до игры.">
 <meta property="og:image" content="https://mrduisenov-maker.github.io/futsal/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:url" content="https://mrduisenov-maker.github.io/futsal/">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#1747c4">
+<meta name="theme-color" content="#0f1b3d">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <script>
@@ -32,9 +32,9 @@ window.FIREBASE_CONFIG = {
 /* VOICE: быстрый, спортивный, для друзей в зале, с телефона
    IDEA: табло футзального зала и цветные манишки команд
    PICTURE: синяя полоса с линиями площадки; табло с крупными цифрами и таймером
-   COLOUR and TYPE: синий паркет #1747c4, белый, оранжевый мяч #ff7a1a; манишки красные/синие/зелёные/жёлтые; Barlow Condensed + Barlow
+   COLOUR and TYPE: Galacticos FC: тёмно-синий #0f1b3d, золото #d9b04c, белый; манишки красные/синие/зелёные/жёлтые; Barlow Condensed + Barlow
    LAYOUT: одна колонка до 760px, карточки, вкладки прилипают сверху */
-:root{color-scheme:light dark;--bg:#eef2f9;--card:#fff;--ink:#0c1428;--mute:#5a6479;--line:#dfe5ef;--court:#1747c4;--court2:#0e2f86;--ball:#ff7a1a;--ok:#13965a;--bad:#d93636}
+:root{color-scheme:light dark;--bg:#eef2f9;--card:#fff;--ink:#0c1428;--mute:#5a6479;--line:#dfe5ef;--court:#16275a;--court2:#0b1430;--ball:#d9b04c;--ok:#13965a;--bad:#d93636}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0a1120;--card:#121b2f;--ink:#e9eef8;--mute:#93a0b9;--line:#25314b}}
 :root[data-theme=dark]{color-scheme:dark;--bg:#0a1120;--card:#121b2f;--ink:#e9eef8;--mute:#93a0b9;--line:#25314b}
 :root[data-theme=light]{color-scheme:light}
@@ -48,7 +48,12 @@ p{margin:6px 0}
 .top svg{position:absolute;inset:0;width:100%;height:100%;opacity:.3}
 .bar{position:relative;max-width:760px;margin:auto;display:flex;align-items:center;gap:10px;padding:14px 16px}
 .brand{color:#fff;text-decoration:none;font-size:28px;flex:1;display:flex;align-items:center;gap:10px}
-.brand b{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff 0 30%,#ffd2ad 31% 55%,var(--ball) 56%);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.brand b{width:26px;height:26px;background:linear-gradient(160deg,#f6dc8e,#b8892b);clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+.brand span{color:var(--ball)}
+#who{display:flex;align-items:center;gap:4px;flex:none}
+.brand{white-space:nowrap;overflow:hidden}
+@media(max-width:480px){.brand{font-size:21px;gap:6px}.brand b{width:20px;height:20px}#who .lnk{padding:6px 4px;font-size:13px}#who .badge{font-size:12px;padding:2px 8px}}
+.foot{text-align:center;color:var(--mute);font-size:14px;padding:8px 0 24px}.foot a{color:var(--ball);font-weight:600}
 main{max-width:760px;margin:auto;padding:14px 12px 70px;display:grid;gap:12px}
 .card,.hero,.board{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
 .hero{background:linear-gradient(160deg,var(--court),var(--court2));color:#fff;border:0}
@@ -98,7 +103,7 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid 
 .team ol{margin:0;padding:8px 8px 10px 30px}
 .pbtn{font:inherit;background:none;border:1px solid transparent;border-radius:8px;padding:6px 8px;min-height:40px;color:var(--ink);text-align:left;width:100%;cursor:pointer}
 .pbtn:disabled{cursor:default;color:var(--ink);opacity:1}
-.pbtn.sel{border-color:var(--ball);background:rgba(255,122,26,.18)}
+.pbtn.sel{border-color:var(--ball);background:rgba(217,176,76,.2)}
 .row .pbtn{width:auto;border-color:var(--line)}
 .pl.hid{opacity:0;transform:translateY(10px) scale(.9)}.pl.show{opacity:1;transform:none;transition:opacity .35s,transform .35s}
 .chip{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:4px 14px;min-height:38px;cursor:pointer}
@@ -128,7 +133,7 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid 
 .tbl th,.tbl td{padding:8px 5px;text-align:right;border-top:1px solid var(--line);white-space:nowrap}
 .tbl th{font-size:13px;color:var(--mute);font-weight:600}
 .tbl .l{text-align:left;white-space:normal}
-.tbl tr.lead td{background:rgba(255,122,26,.14)}
+.tbl tr.lead td{background:rgba(217,176,76,.18)}
 .scroll{overflow-x:auto}
 .champ{background:var(--ball);color:#1a0d00;border-radius:16px;padding:16px;font-size:30px;text-align:center;line-height:1.1}
 .champ small{display:block;font-family:Barlow,sans-serif;font-size:15px;font-weight:600}
@@ -174,11 +179,12 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid 
 <body>
 <header class="top">
   <svg viewBox="0 0 400 80" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2"><rect x="4" y="4" width="392" height="72"/><line x1="200" y1="4" x2="200" y2="76"/><circle cx="200" cy="40" r="22"/><circle cx="200" cy="40" r="2" fill="#fff"/><path d="M4 14a46 46 0 0 1 0 52M396 14a46 46 0 0 0 0 52"/></g></svg>
-  <div class="bar"><a class="brand" href="#"><b></b>Футзал</a><span id="who"></span></div>
+  <div class="bar"><a class="brand" href="#"><b></b>Galacticos <span>FC</span></a><span id="who"></span></div>
 </header>
 <div id="demo" class="demo" hidden>Демо-режим: данные хранятся только на этом устройстве. Чтобы игроки записывались по ссылке, подключите Firebase по инструкции.</div>
 <main id="app"><section class="card">Загрузка…</section></main>
 <div id="modal" class="modal" hidden><div class="box" id="mbox"></div></div>
+<footer class="foot">Galacticos FC · ALMAU, Розыбакиева 227 · <a href="https://www.instagram.com/galacticos_fc_kz/" target="_blank" rel="noopener">Мы в Instagram</a></footer>
 <div id="toast" class="toast" role="status"></div>
 
 <script>
@@ -388,7 +394,7 @@ function rememberClub(id, name) {
 const base = () => location.href.split('#')[0];
 const clubUrl = () => `${base()}#c=${R.c}`;
 const gameUrl = () => `${base()}#c=${R.c}&g=${R.g}`;
-const waUrl = () => `https://wa.me/?text=${eu(`${game.title || 'Футзал'}: ${fmtD(game.start)}, ${fmtT(game.start)}${game.place ? ', ' + game.place : ''}. Записывайся: ${gameUrl()}`)}`;
+const waUrl = () => `https://wa.me/?text=${eu(`${game.title || 'Galacticos FC'}: ${fmtD(game.start)}, ${fmtT(game.start)}${game.place ? ', ' + game.place : ''}. Записывайся: ${gameUrl()}`)}`;
 
 /* ---------- отрисовка ---------- */
 let rq = 0;
@@ -419,10 +425,10 @@ function roleBar() {
 }
 function vHome() {
   const my = ls.get('futsal-clubs', []);
-  return `<section class="hero"><h1>Турниры по футзалу</h1><p>Игроки записываются по ссылке, за час до игры сайт сам делит команды. Расписание, таймер, голы и таблица — в одном месте.</p></section>
+  return `<section class="hero"><h1>Galacticos FC</h1><p>Еженедельный футзал для своих. Запись по ссылке, команды по рейтингу, таймер, голы и таблица — в одном месте.</p><div class="row"><a class="btn light sm" href="https://www.instagram.com/galacticos_fc_kz/" target="_blank" rel="noopener">Мы в Instagram</a></div></section>
   ${my.length ? `<section class="card"><h2>Мои клубы</h2>${my.map(x => `<a class="li" href="#c=${esc(eu(x.id))}"><span><b>${esc(x.name)}</b></span>→</a>`).join('')}</section>` : ''}
   <section class="card"><h2>Создать клуб</h2><p class="mute small">Клуб — это ваша компания. В нём будут все игры, игроки и их рейтинг.</p>
-  <label>Название<input id="cn" maxlength="40" value="${val('cn', '')}" placeholder="Например: Футзал по четвергам"></label>
+  <label>Название<input id="cn" maxlength="40" value="${val('cn', '')}" placeholder="Например: Galacticos FC"></label>
   <div class="two"><label>PIN админа (только вы)<input id="cpa" inputmode="numeric" maxlength="8" value="${val('cpa', '')}" placeholder="4–8 цифр"></label>
   <label>PIN игры (для счёта)<input id="cps" inputmode="numeric" maxlength="8" value="${val('cps', '')}" placeholder="4–8 цифр"></label></div>
   <p class="mute small">Запомните PIN-коды: посмотреть их потом нельзя, можно только сменить.</p>
@@ -431,7 +437,7 @@ function vHome() {
 function vClub() {
   const T = [['games', 'Игры'], ['vote', 'Оценки'], ['players', 'Игроки', players.length]];
   return `<section class="hero"><h1>${esc(club.name)}</h1><p style="color:#d6e0ff">Ссылку на клуб можно закрепить в группе: там всегда видны ближайшие игры.</p>
-  <div class="row"><button class="btn light" data-a="copy" data-u="${esc(clubUrl())}">Скопировать ссылку</button>${isAdmin() && ctab === 'games' ? `<button class="btn" data-a="newg">${showNew ? 'Скрыть' : '+ Новая игра'}</button>` : ''}</div>
+  <div class="row"><button class="btn light" data-a="copy" data-u="${esc(clubUrl())}">Скопировать ссылку</button><a class="btn ghost" href="https://www.instagram.com/galacticos_fc_kz/" target="_blank" rel="noopener">Instagram</a>${isAdmin() && ctab === 'games' ? `<button class="btn" data-a="newg">${showNew ? 'Скрыть' : '+ Новая игра'}</button>` : ''}</div>
   ${showNew && isAdmin() && ctab === 'games' ? gameForm('ng', null) : ''}</section>
   <nav class="tabs" style="grid-template-columns:repeat(3,minmax(0,1fr))">${T.map(([k, t, c]) => `<button class="${ctab === k ? 'on' : ''}" data-a="ctab" data-t="${k}">${t}${c != null ? ` <small>${c}</small>` : ''}</button>`).join('')}</nav>
   ${ctab === 'vote' ? vVote() : ctab === 'players' ? vPlayers() : vGamesList()}`;
@@ -440,7 +446,7 @@ function vGamesList() {
   const now = Date.now(), cut = now - 4 * 3600e3;
   const up = games.filter(g => g.start >= cut).sort((a, b) => a.start - b.start);
   const past = games.filter(g => g.start < cut).sort((a, b) => b.start - a.start);
-  const row = g => `<a class="li" href="#c=${esc(eu(R.c))}&g=${esc(eu(g.id))}"><b class="tm">${fmtT(g.start)}</b><span><b>${esc(g.title || 'Футзал')}</b><small>${esc(fmtD(g.start))}${g.place ? ' · ' + esc(g.place) : ''}</small></span><span class="tag ${g.status === 'drawn' ? 'drawn' : 'reg'}">${g.status === 'drawn' ? 'команды готовы' : 'идёт запись'}</span></a>`;
+  const row = g => `<a class="li" href="#c=${esc(eu(R.c))}&g=${esc(eu(g.id))}"><b class="tm">${fmtT(g.start)}</b><span><b>${esc(g.title || 'Galacticos FC')}</b><small>${esc(fmtD(g.start))}${g.place ? ' · ' + esc(g.place) : ''}</small></span><span class="tag ${g.status === 'drawn' ? 'drawn' : 'reg'}">${g.status === 'drawn' ? 'команды готовы' : 'идёт запись'}</span></a>`;
   return `${voteNudge()}<section class="card"><h2>Ближайшие игры</h2>${up.length ? up.map(row).join('') : `<p class="mute">Пока нет игр.${isAdmin() ? ' Нажмите «Новая игра».' : ''}</p>`}</section>
   ${past.length ? `<section class="card"><h2>Прошедшие</h2>${past.slice(0, 20).map(row).join('')}</section>` : ''}
   ${isAdmin() ? recCard() + pinsCard() : `<p class="mute small">Чтобы создавать игры или вести счёт, нажмите «Ввести PIN» вверху.</p>`}`;
@@ -472,7 +478,7 @@ function vPlayers() {
     ${fixBtn(p)}<button class="x" data-a="delpl" data-id="${esc(p.id)}" aria-label="Удалить">×</button>` : ''}</li>`; }).join('')}</ol>` : '<p class="mute">Пока пусто.</p>'}</section>`;
 }
 function gameForm(p, g) {
-  const d = g || {title: 'Футзал', place: '', start: nextEvening(), dur: 120, gm: 0, chs: 60, tc: 0};
+  const d = g || {title: 'Galacticos FC', place: 'ALMAU, Розыбакиева 227', start: nextEvening(), dur: 120, gm: 0, chs: 60, tc: 0};
   const opt = (arr, v) => arr.map(([k, t]) => `<option value="${k}"${String(k) === String(v) ? ' selected' : ''}>${t}</option>`).join('');
   return `<div class="form">
   <label>Название<input id="${p}t" maxlength="40" value="${val(p + 't', d.title)}"></label>
@@ -499,7 +505,7 @@ function vGame() {
     : 'Команды поделены';
   const T = [['reg', 'Запись', signups.length], ['teams', 'Команды'], ['games', 'Игры'], ['table', 'Таблица']];
   return `<a class="back" href="#c=${esc(eu(R.c))}">← ${esc(club.name)}</a>
-  <section class="hero"><h1>${esc(g.title || 'Футзал')}</h1><p>${esc(fmtD(g.start))}, ${fmtT(g.start)}–${fmtT(end)}${g.place ? ' · ' + esc(g.place) : ''}</p><p class="st">${status}</p>
+  <section class="hero"><h1>${esc(g.title || 'Galacticos FC')}</h1><p>${esc(fmtD(g.start))}, ${fmtT(g.start)}–${fmtT(end)}${g.place ? ' · ' + esc(g.place) : ''}</p><p class="st">${status}</p>
   <div class="row"><button class="btn light sm" data-a="copy" data-u="${esc(gameUrl())}">Скопировать ссылку</button><a class="btn sm" target="_blank" rel="noopener" href="${esc(waUrl())}">Отправить в WhatsApp</a>${isAdmin() ? `<button class="btn ghost sm" data-a="setg">${showSet ? 'Скрыть' : 'Настройки'}</button>` : ''}</div>
   ${showSet && isAdmin() ? gameForm('eg', g) : ''}</section>
   <nav class="tabs">${T.map(([k, t, c]) => `<button class="${tab === k ? 'on' : ''}" data-a="tab" data-t="${k}">${t}${c != null ? ` <small>${c}</small>` : ''}</button>`).join('')}</nav>
@@ -771,7 +777,7 @@ function timerEvents(live, t, rem) {
   const running = !!(t && t.end), cur = {mid: live ? live.id : null, running, rem};
   const p = prevT; prevT = cur;
   if (!p || !live || p.mid !== cur.mid) {
-    if (p && live && running && rem > gmOf(game) * 60 - 3) { sfx('ws'); announce('start', {a: game.teams[live.a].n, b: game.teams[live.b].n}); }
+    if (p && live && running && rem > gmOf(game) * 60 - 3) { if ((game.matches || [])[0] && game.matches[0].id === live.id) say('Добро пожаловать на вечер Galacticos FC!'); sfx('ws'); announce('start', {a: game.teams[live.a].n, b: game.teams[live.b].n}); }
     return;
   }
   if (running && !p.running) { sfx(rem > gmOf(game) * 60 - 3 ? 'ws' : 'wr'); if (rem > gmOf(game) * 60 - 3) announce('start', {a: game.teams[live.a].n, b: game.teams[live.b].n}); return; }
@@ -885,7 +891,7 @@ function readForm(p) {
   if (!start) { toast('Укажите время начала'); return null; }
   const dur = Math.round(+q('d'));
   if (!(dur >= 10 && dur <= 600)) { toast('Длина вечера: от 10 до 600 минут'); return null; }
-  return {title: q('t').trim().slice(0, 40) || 'Футзал', place: q('p').trim().slice(0, 60), start, dur, tc: +q('n') || 0, gm: +q('g') || 0, chs: Math.max(0, Math.min(600, Math.round(+q('c') || 0)))};
+  return {title: q('t').trim().slice(0, 40) || 'Galacticos FC', place: q('p').trim().slice(0, 60), start, dur, tc: +q('n') || 0, gm: +q('g') || 0, chs: Math.max(0, Math.min(600, Math.round(+q('c') || 0)))};
 }
 const clearDrafts = p => Object.keys(drafts).forEach(k => { if (k.startsWith(p)) delete drafts[k]; });
 async function doDraw(auto) {
