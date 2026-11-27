@@ -779,7 +779,7 @@ function onGame(o, g) {
       setTimeout(async () => {
         await announce('end', {w: x > y ? A : y > x ? B : '', s: `${nw(Math.max(x, y))}-${nw(Math.min(x, y))}`});
         const nx = g.brk && nm.find(z => z.id === g.brk.next && z.st === 'wait');
-        if (nx) { const r = restOf(g, nx); say(`Дальше играют ${g.teams[nx.a].n} и ${g.teams[nx.b].n}.${r.length ? ' ' + r.join(' и ') + (r.length > 1 ? ' отдыхают.' : ' отдыхают.') : ''}`); }
+        if (nx) say(`Дальше играют ${g.teams[nx.a].n} и ${g.teams[nx.b].n}.`);
         else say('Это была последняя игра вечера. Спасибо всем!');
       }, 2200);
     }
