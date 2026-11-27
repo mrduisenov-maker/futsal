@@ -158,8 +158,9 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid 
 .fo{font-family:"Barlow Condensed",sans-serif;font-size:64px;line-height:1}
 .fn{font-family:"Barlow Condensed",sans-serif;font-size:28px;margin-bottom:8px}
 .fsk{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 8px}
+.fsk>div{display:grid;justify-items:center;margin-bottom:8px}
 .fsk span{font-family:"Barlow Condensed",sans-serif;font-size:28px;line-height:1}
-.fsk small{font-size:12px;margin-bottom:6px}
+.fsk small{font-size:12px}
 .snd{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
 .tgl{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;min-height:44px;padding:6px 14px;cursor:pointer}
 .tgl.on{background:var(--ok);border-color:var(--ok);color:#fff}
@@ -231,6 +232,9 @@ async function fireStore(cfg) {
   const auth = firebase.auth();
   await new Promise(ok => { const u = auth.onAuthStateChanged(() => { u(); ok(); }); });
   if (!auth.currentUser) await auth.signInAnonymously();
+  await auth.currentUser.getIdToken();
+  const uid0 = auth.currentUser.uid;
+  auth.onAuthStateChanged(u => { if (u && u.uid !== uid0) location.reload(); if (!u) auth.signInAnonymously().catch(() => {}); });
   const db = firebase.firestore();
   const d = p => db.doc(p);
   return { local: false, uid: auth.currentUser.uid,
@@ -238,13 +242,14 @@ async function fireStore(cfg) {
     set(p, v) { return d(p).set(v); },
     del(p) { return d(p).delete(); },
     tx(p, fn) { return db.runTransaction(async t => { const s = await t.get(d(p)); const r = fn(s.exists ? s.data() : null); if (r) t.set(d(p), r); return r; }); },
-    watchDoc(p, cb) { return d(p).onSnapshot(s => cb(s.exists ? s.data() : null), e => { console.warn(e); cb(null); }); },
-    watchCol(p, cb) { return db.collection(p).onSnapshot(q => cb(q.docs.map(x => ({id: x.id, ...x.data()}))), e => { console.warn(e); cb([]); }); }
+    watchDoc(p, cb) { return d(p).onSnapshot(s => cb(s.exists ? s.data() : null), e => { console.warn(e); dbErr = e.code || e.message; cb(null); }); },
+    watchCol(p, cb) { return db.collection(p).onSnapshot(q => cb(q.docs.map(x => ({id: x.id, ...x.data()}))), e => { console.warn(e); dbErr = e.code || e.message; cb([]); }); }
   };
 }
 
 /* ---------- состояние ---------- */
 let S = null, R = {c: null, g: null}, club = null, clubOk = false, role = null;
+let mainClub = null, clubsLoaded = false, dbErr = '';
 let players = [], plOk = false, votes = [], vOk = false, me = null, rtCache = null, ctab = 'games';
 let games = [], game = null, gameOk = false, signups = [], sigOk = false, tab = null, unsubs = [], sel = null;
 let sounds = {}, prevT = null, recBuf = {}, wake = null, autoStartTried = null;
@@ -368,7 +373,7 @@ function scorers(g) {
 function route() {
   unsubs.forEach(u => { try { u(); } catch (e) {} }); unsubs = [];
   const h = new URLSearchParams(location.hash.slice(1));
-  R = {c: h.get('c'), g: h.get('g')};
+  R = {c: h.get('c') || (h.get('g') || !location.hash.slice(1) ? mainClub : null), g: h.get('g')};
   club = null; clubOk = false; role = null; players = []; plOk = false; votes = []; vOk = false; me = null; rtCache = null; games = []; game = null; gameOk = false;
   signups = []; sigOk = false; sel = null; tab = null; autoTried = null; prevT = null; autoStartTried = null; showNew = showPins = showSet = false;
   if (R.c) {
@@ -392,8 +397,11 @@ function rememberClub(id, name) {
   l.unshift({id, name}); ls.set('futsal-clubs', l.slice(0, 10));
 }
 const base = () => location.href.split('#')[0];
-const clubUrl = () => `${base()}#c=${R.c}`;
-const gameUrl = () => `${base()}#c=${R.c}&g=${R.g}`;
+const isMain = () => R.c && R.c === mainClub;
+const clubUrl = () => isMain() ? base() : `${base()}#c=${R.c}`;
+const gameUrl = () => isMain() ? `${base()}#g=${R.g}` : `${base()}#c=${R.c}&g=${R.g}`;
+const clubHref = () => isMain() ? '#' : `#c=${eu(R.c)}`;
+const gameHref = id => isMain() ? `#g=${eu(id)}` : `#c=${eu(R.c)}&g=${eu(id)}`;
 const waUrl = () => `https://wa.me/?text=${eu(`${game.title || 'Galacticos FC'}: ${fmtD(game.start)}, ${fmtT(game.start)}${game.place ? ', ' + game.place : ''}. Записывайся: ${gameUrl()}`)}`;
 
 /* ---------- отрисовка ---------- */
@@ -403,7 +411,7 @@ function paint() {
   const html = !S ? '<section class="card">Загрузка…</section>'
     : !R.c ? vHome()
     : !clubOk ? '<section class="card">Загрузка…</section>'
-    : !club ? '<section class="card"><h2>Клуб не найден</h2><p>Проверьте ссылку.</p><a class="btn" href="#">На главную</a></section>'
+    : !club ? `<section class="card"><h2>Клуб не найден</h2><p>${dbErr ? 'База не ответила: ' + esc(dbErr) + '. Откройте сайт в Safari или Chrome.' : 'Проверьте ссылку.'}</p><a class="btn" href="#">На главную</a></section>`
     : !R.g ? vClub()
     : !gameOk ? '<section class="card">Загрузка…</section>'
     : !game ? `<section class="card"><h2>Игра не найдена</h2><a class="btn" href="#c=${eu(R.c)}">К списку игр</a></section>`
@@ -424,11 +432,11 @@ function roleBar() {
     : `<button class="btn light sm" data-a="pin">PIN</button>`);
 }
 function vHome() {
-  const my = ls.get('futsal-clubs', []);
-  return `<section class="hero"><h1>Galacticos FC</h1><p>Еженедельный футзал для своих. Запись по ссылке, команды по рейтингу, таймер, голы и таблица — в одном месте.</p><div class="row"><a class="btn light sm" href="https://www.instagram.com/galacticos_fc_kz/" target="_blank" rel="noopener">Мы в Instagram</a></div></section>
-  ${my.length ? `<section class="card"><h2>Мои клубы</h2>${my.map(x => `<a class="li" href="#c=${esc(eu(x.id))}"><span><b>${esc(x.name)}</b></span>→</a>`).join('')}</section>` : ''}
-  <section class="card"><h2>Создать клуб</h2><p class="mute small">Клуб — это ваша компания. В нём будут все игры, игроки и их рейтинг.</p>
-  <label>Название<input id="cn" maxlength="40" value="${val('cn', '')}" placeholder="Например: Galacticos FC"></label>
+  if (!clubsLoaded) return '<section class="card">Загрузка…</section>';
+  if (dbErr) return `<section class="card"><h2>Нет связи с базой</h2><p>Ошибка: ${esc(dbErr)}. Откройте сайт в обычном Safari или Chrome (не внутри другого приложения) и обновите страницу.</p></section>`;
+  return `<section class="hero"><h1>Galacticos FC</h1><p>Первый запуск: создайте клуб. Он станет главным, и ссылка на сайт будет сразу открывать его.</p></section>
+  <section class="card"><h2>Создать клуб</h2>
+  <label>Название<input id="cn" maxlength="40" value="${val('cn', 'Galacticos FC')}"></label>
   <div class="two"><label>PIN админа (только вы)<input id="cpa" inputmode="numeric" maxlength="8" value="${val('cpa', '')}" placeholder="4–8 цифр"></label>
   <label>PIN игры (для счёта)<input id="cps" inputmode="numeric" maxlength="8" value="${val('cps', '')}" placeholder="4–8 цифр"></label></div>
   <p class="mute small">Запомните PIN-коды: посмотреть их потом нельзя, можно только сменить.</p>
@@ -437,7 +445,7 @@ function vHome() {
 function vClub() {
   const T = [['games', 'Игры'], ['vote', 'Оценки'], ['players', 'Игроки', players.length]];
   return `<section class="hero"><h1>${esc(club.name)}</h1><p style="color:#d6e0ff">Ссылку на клуб можно закрепить в группе: там всегда видны ближайшие игры.</p>
-  <div class="row"><button class="btn light" data-a="copy" data-u="${esc(clubUrl())}">Скопировать ссылку</button><a class="btn ghost" href="https://www.instagram.com/galacticos_fc_kz/" target="_blank" rel="noopener">Instagram</a>${isAdmin() && ctab === 'games' ? `<button class="btn" data-a="newg">${showNew ? 'Скрыть' : '+ Новая игра'}</button>` : ''}</div>
+  <div class="row"><button class="btn light" data-a="copy" data-u="${esc(clubUrl())}">Скопировать ссылку</button><a class="btn ghost" href="https://www.instagram.com/galacticos_fc_kz/" target="_blank" rel="noopener">Instagram</a>${isAdmin() ? '<button class="btn ghost" data-a="rename">Переименовать</button>' : ''}${isAdmin() && ctab === 'games' ? `<button class="btn" data-a="newg">${showNew ? 'Скрыть' : '+ Новая игра'}</button>` : ''}</div>
   ${showNew && isAdmin() && ctab === 'games' ? gameForm('ng', null) : ''}</section>
   <nav class="tabs" style="grid-template-columns:repeat(3,minmax(0,1fr))">${T.map(([k, t, c]) => `<button class="${ctab === k ? 'on' : ''}" data-a="ctab" data-t="${k}">${t}${c != null ? ` <small>${c}</small>` : ''}</button>`).join('')}</nav>
   ${ctab === 'vote' ? vVote() : ctab === 'players' ? vPlayers() : vGamesList()}`;
@@ -446,7 +454,7 @@ function vGamesList() {
   const now = Date.now(), cut = now - 4 * 3600e3;
   const up = games.filter(g => g.start >= cut).sort((a, b) => a.start - b.start);
   const past = games.filter(g => g.start < cut).sort((a, b) => b.start - a.start);
-  const row = g => `<a class="li" href="#c=${esc(eu(R.c))}&g=${esc(eu(g.id))}"><b class="tm">${fmtT(g.start)}</b><span><b>${esc(g.title || 'Galacticos FC')}</b><small>${esc(fmtD(g.start))}${g.place ? ' · ' + esc(g.place) : ''}</small></span><span class="tag ${g.status === 'drawn' ? 'drawn' : 'reg'}">${g.status === 'drawn' ? 'команды готовы' : 'идёт запись'}</span></a>`;
+  const row = g => `<a class="li" href="${esc(gameHref(g.id))}"><b class="tm">${fmtT(g.start)}</b><span><b>${esc(g.title || 'Galacticos FC')}</b><small>${esc(fmtD(g.start))}${g.place ? ' · ' + esc(g.place) : ''}</small></span><span class="tag ${g.status === 'drawn' ? 'drawn' : 'reg'}">${g.status === 'drawn' ? 'команды готовы' : 'идёт запись'}</span></a>`;
   return `${voteNudge()}<section class="card"><h2>Ближайшие игры</h2>${up.length ? up.map(row).join('') : `<p class="mute">Пока нет игр.${isAdmin() ? ' Нажмите «Новая игра».' : ''}</p>`}</section>
   ${past.length ? `<section class="card"><h2>Прошедшие</h2>${past.slice(0, 20).map(row).join('')}</section>` : ''}
   ${isAdmin() ? recCard() + pinsCard() : `<p class="mute small">Чтобы создавать игры или вести счёт, нажмите «Ввести PIN» вверху.</p>`}`;
@@ -504,7 +512,7 @@ function vGame() {
     ? (Date.now() < g.drawAt ? `Жеребьёвка через <b data-cd="${g.drawAt}">${left(g.drawAt - Date.now())}</b>, в ${fmtT(g.drawAt)}` : 'Жеребьёвка…')
     : 'Команды поделены';
   const T = [['reg', 'Запись', signups.length], ['teams', 'Команды'], ['games', 'Игры'], ['table', 'Таблица']];
-  return `<a class="back" href="#c=${esc(eu(R.c))}">← ${esc(club.name)}</a>
+  return `<a class="back" href="${esc(clubHref())}">← ${esc(club.name)}</a>
   <section class="hero"><h1>${esc(g.title || 'Galacticos FC')}</h1><p>${esc(fmtD(g.start))}, ${fmtT(g.start)}–${fmtT(end)}${g.place ? ' · ' + esc(g.place) : ''}</p><p class="st">${status}</p>
   <div class="row"><button class="btn light sm" data-a="copy" data-u="${esc(gameUrl())}">Скопировать ссылку</button><a class="btn sm" target="_blank" rel="noopener" href="${esc(waUrl())}">Отправить в WhatsApp</a>${isAdmin() ? `<button class="btn ghost sm" data-a="setg">${showSet ? 'Скрыть' : 'Настройки'}</button>` : ''}</div>
   ${showSet && isAdmin() ? gameForm('eg', g) : ''}</section>
@@ -866,7 +874,7 @@ function voteModal(pid) {
 function cardModal(pid) {
   const P = plById(pid), r = getRT()[pid]; if (!P || !r) return;
   modal(`<div class="fcard"><div class="fo">${r.ovr}</div><div class="fn">${esc(P.name)}</div>
-  ${r.sk ? `<div class="fsk">${SK.map((k, i) => `<span>${Math.round(r.sk[i] * 10)}</span><small>${k}</small>`).join('')}</div><p class="small">Голосов: ${r.n}</p>` : `<p class="small">Голосов пока нет. Рейтинг взят из стартовой оценки.</p>`}</div>
+  ${r.sk ? `<div class="fsk">${SK.map((k, i) => `<div><span>${Math.round(r.sk[i] * 10)}</span><small>${k}</small></div>`).join('')}</div><p class="small">Голосов: ${r.n}</p>` : `<p class="small">Голосов пока нет. Рейтинг взят из стартовой оценки.</p>`}</div>
   <div class="row"><button class="btn" data-m="0">Закрыть</button></div>`, () => {});
 }
 function pickManyModal() {
@@ -907,15 +915,24 @@ async function doDraw(auto) {
 async function act(a, d) {
   switch (a) {
     case 'mkclub': {
-      const n = (drafts.cn || '').trim(), pa = (drafts.cpa || '').trim(), ps = (drafts.cps || '').trim();
+      const fv = id => ((document.getElementById(id) || {}).value || '').trim(), n = fv('cn'), pa = fv('cpa'), ps = fv('cps');
       if (!n) return toast('Впишите название клуба');
       if (!/^\d{4,8}$/.test(pa) || !/^\d{4,8}$/.test(ps)) return toast('PIN — от 4 до 8 цифр');
       if (pa === ps) return toast('PIN-коды должны быть разными');
-      const c = rid();
-      await S.set(`clubs/${c}`, {name: n.slice(0, 40), owner: S.uid, created: Date.now()});
-      await S.set(`clubs/${c}/secret/pins`, {admin: pa, score: ps});
-      await S.set(`clubs/${c}/members/${S.uid}`, {role: 'admin', pin: pa});
+      const c = rid(); let step = 'клуб';
+      try {
+        await S.set(`clubs/${c}`, {name: n.slice(0, 40), owner: S.uid, created: Date.now()});
+        step = 'PIN-коды'; await S.set(`clubs/${c}/secret/pins`, {admin: pa, score: ps});
+        step = 'права админа'; await S.set(`clubs/${c}/members/${S.uid}`, {role: 'admin', pin: pa});
+      } catch (e) { console.warn(e); return toast(`Не получилось создать (${step}): ${e.code || e.message}. Откройте сайт в Safari или Chrome и попробуйте ещё раз.`); }
       clearDrafts('c'); rememberClub(c, n); location.hash = 'c=' + c; return;
+    }
+    case 'rename': {
+      modal(`<h2>Название клуба</h2><input id="rnm" maxlength="40" value="${esc(club.name)}"><div class="row"><button class="btn" data-m="ok">Сохранить</button><button class="btn ghost" data-m="0">Отмена</button></div>`, async v => {
+        if (v !== 'ok') return; const nm = (document.getElementById('rnm').value || '').trim().slice(0, 40); if (!nm) return;
+        try { await S.set(`clubs/${R.c}`, {...club, name: nm}); toast('Название сохранено'); } catch (e) { toast('Не получилось: ' + (e.code || e.message)); }
+      });
+      return;
     }
     case 'newg': showNew = !showNew; return paint();
     case 'mkgame': {
@@ -1055,7 +1072,7 @@ document.addEventListener('click', async e => {
   if (!b) return;
   unlockAudio();
   try { await act(b.dataset.a, b.dataset); }
-  catch (err) { console.warn(err); toast(err && err.code === 'permission-denied' ? 'Нет доступа. Нужен PIN.' : 'Не получилось. Проверьте интернет.'); }
+  catch (err) { console.warn(err); toast(err && err.code === 'permission-denied' ? 'Нет прав на это действие. Если вы админ или ведёте счёт — нажмите «PIN» вверху.' : 'Не получилось: ' + ((err && (err.code || err.message)) || 'проверьте интернет')); }
 });
 document.addEventListener('input', e => {
   const t = e.target; if (!t.id || !app.contains(t)) return;
@@ -1118,6 +1135,12 @@ setInterval(() => {
   catch (e) { console.warn(e); app.innerHTML = `<section class="card"><h2>Не удалось подключиться</h2><p>Проверьте интернет и настройки Firebase в начале файла.</p><p class="mute small">${esc(e.code || e.message || e)}</p></section>`; return; }
   document.getElementById('demo').hidden = has;
   window.addEventListener('hashchange', route);
+  S.watchCol('clubs', l => {
+    const real = l.filter(x => x.name && x.owner).sort((a, b) => (a.created || 0) - (b.created || 0));
+    const m = real.find(x => x.main) || real[0];
+    const was = mainClub; mainClub = m ? m.id : null; clubsLoaded = true;
+    if (!R.c || was !== mainClub) route(); else render();
+  });
   route();
 })();
 }
