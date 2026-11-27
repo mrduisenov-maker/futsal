@@ -447,8 +447,8 @@ const payUrl = () => { const u = (club && club.pay) || ''; return /^https:\/\/[^
 const payBtn = (sm) => `<a class="btn kaspi${sm ? ' sm' : ''}" href="${esc(payUrl())}" target="_blank" rel="noopener">Оплатить в Kaspi</a>`;
 function vClub() {
   const T = [['games', 'Игры'], ['vote', 'Оценки'], ['players', 'Игроки', players.length]];
-  return `<section class="hero"><h1>${esc(club.name)}</h1><p style="color:#d6e0ff">Ссылку на клуб можно закрепить в группе: там всегда видны ближайшие игры.</p>
-  <div class="row">${payBtn()}<button class="btn light" data-a="copy" data-u="${esc(clubUrl())}">Скопировать ссылку</button><a class="btn ghost" href="https://www.instagram.com/galacticos_fc_kz/" target="_blank" rel="noopener">Instagram</a>${isAdmin() ? '<button class="btn ghost" data-a="rename">Переименовать</button><button class="btn ghost" data-a="payset">Ссылка оплаты</button>' : ''}${isAdmin() && ctab === 'games' ? `<button class="btn" data-a="newg">${showNew ? 'Скрыть' : '+ Новая игра'}</button>` : ''}</div>
+  return `<section class="hero"><h1>${esc(club.name)}</h1>
+  <div class="row">${payBtn()}<a class="btn ghost" href="https://www.instagram.com/galacticos_fc_kz/" target="_blank" rel="noopener">Instagram</a>${!role ? '<button class="btn light" data-a="pin">Войти по PIN</button>' : ''}${isAdmin() && ctab === 'games' ? `<button class="btn" data-a="newg">${showNew ? 'Скрыть' : '+ Новая игра'}</button>` : ''}</div>
   ${showNew && isAdmin() && ctab === 'games' ? gameForm('ng', null) : ''}</section>
   <nav class="tabs" style="grid-template-columns:repeat(3,minmax(0,1fr))">${T.map(([k, t, c]) => `<button class="${ctab === k ? 'on' : ''}" data-a="ctab" data-t="${k}">${t}${c != null ? ` <small>${c}</small>` : ''}</button>`).join('')}</nav>
   ${ctab === 'vote' ? vVote() : ctab === 'players' ? vPlayers() : vGamesList()}`;
@@ -460,7 +460,7 @@ function vGamesList() {
   const row = g => `<a class="li" href="${esc(gameHref(g.id))}"><b class="tm">${fmtT(g.start)}</b><span><b>${esc(g.title || 'Galacticos FC')}</b><small>${esc(fmtD(g.start))}${g.place ? ' · ' + esc(g.place) : ''}</small></span><span class="tag ${g.status === 'drawn' ? 'drawn' : 'reg'}">${g.status === 'drawn' ? 'команды готовы' : 'идёт запись'}</span></a>`;
   return `${voteNudge()}<section class="card"><h2>Ближайшие игры</h2>${up.length ? up.map(row).join('') : `<p class="mute">Пока нет игр.${isAdmin() ? ' Нажмите «Новая игра».' : ''}</p>`}</section>
   ${past.length ? `<section class="card"><h2>Прошедшие</h2>${past.slice(0, 20).map(row).join('')}</section>` : ''}
-  ${isAdmin() ? recCard() + pinsCard() : `<p class="mute small">Чтобы создавать игры или вести счёт, нажмите «Ввести PIN» вверху.</p>`}`;
+  ${isAdmin() ? recCard() + pinsCard() : `<p class="mute small">Чтобы создавать игры или вести счёт, нажмите «Войти по PIN».</p>`}`;
 }
 const myVote = pid => votes.find(v => v.id === S.uid + '_' + pid);
 function voteNudge() {
@@ -504,7 +504,7 @@ function gameForm(p, g) {
   ${g ? '<button class="btn danger" data-a="delg">Удалить игру</button>' : ''}</div>`;
 }
 function pinsCard() {
-  return `<section class="card"><h2>PIN-коды</h2>${showPins
+  return `<section class="card"><h2>Настройки клуба</h2><div class="row"><button class="btn ghost" data-a="rename">Переименовать клуб</button><button class="btn ghost" data-a="payset">Ссылка оплаты</button></div><h2 style="margin-top:14px">PIN-коды</h2>${showPins
     ? `<div class="two"><label>Новый PIN админа<input id="npa" inputmode="numeric" maxlength="8" value="${val('npa', '')}"></label><label>Новый PIN игры<input id="nps" inputmode="numeric" maxlength="8" value="${val('nps', '')}"></label></div><button class="btn" data-a="savepins">Сохранить</button> <button class="btn ghost" data-a="pins">Отмена</button>`
     : `<p class="mute small">PIN игры дайте тем, кто ведёт счёт. PIN админа — только у вас.</p><button class="btn ghost" data-a="pins">Сменить PIN-коды</button>`}</section>`;
 }
