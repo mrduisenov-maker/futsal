@@ -509,7 +509,7 @@ function gameForm(p, g) {
 }
 function pinsCard() {
   return `<section class="card"><h2>Настройки клуба</h2><div class="row"><button class="btn ghost" data-a="rename">Переименовать клуб</button><button class="btn ghost" data-a="payset">Ссылка оплаты</button></div><h2 style="margin-top:14px">PIN-коды</h2>${showPins
-    ? `<div class="two"><label>Новый PIN админа<input id="npa" inputmode="numeric" maxlength="8" value="${val('npa', '')}"></label><label>Новый PIN игры<input id="nps" inputmode="numeric" maxlength="8" value="${val('nps', '')}"></label></div><button class="btn" data-a="savepins">Сохранить</button> <button class="btn ghost" data-a="pins">Отмена</button>`
+    ? `<div class="two"><label>Новый PIN админа<input id="npa" inputmode="numeric" maxlength="8" value="${val('npa', '')}"></label><label>Новый PIN игры<input id="nps" inputmode="numeric" maxlength="8" value="${val('nps', '')}"></label></div><label>Пароль для смены PIN<input id="npw" type="password" maxlength="40" autocomplete="off" value="${val('npw', '')}"></label><button class="btn" data-a="savepins">Сохранить</button> <button class="btn ghost" data-a="pins">Отмена</button>`
     : `<p class="mute small">PIN игры дайте тем, кто ведёт счёт. PIN админа — только у вас.</p><button class="btn ghost" data-a="pins">Сменить PIN-коды</button>`}</section>`;
 }
 function vGame() {
@@ -1023,9 +1023,12 @@ async function act(a, d) {
       const pa = (drafts.npa || '').trim(), ps = (drafts.nps || '').trim();
       if (!/^\d{4,8}$/.test(pa) || !/^\d{4,8}$/.test(ps)) return toast('PIN — от 4 до 8 цифр');
       if (pa === ps) return toast('PIN-коды должны быть разными');
-      await S.set(`clubs/${R.c}/secret/pins`, {admin: pa, score: ps});
+      const pw = drafts.npw || '';
+      if (!pw) return toast('Введите пароль для смены PIN');
+      try { await S.set(`clubs/${R.c}/secret/pins`, {admin: pa, score: ps, pw}); }
+      catch (e) { return toast(e && e.code === 'permission-denied' ? 'Неверный пароль' : 'Не получилось: ' + ((e && e.code) || '')); }
       await S.set(`clubs/${R.c}/members/${S.uid}`, {role: 'admin', pin: pa});
-      clearDrafts('np'); showPins = false; paint(); return toast('PIN-коды обновлены');
+      clearDrafts('np'); delete drafts.npw; showPins = false; paint(); return toast('PIN-коды обновлены');
     }
     case 'tab': tab = d.t; sel = null; return paint();
     case 'copy': return copy(d.u);
