@@ -69,7 +69,7 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid 
 .btn{font:inherit;font-weight:600;border:0;border-radius:12px;padding:10px 16px;min-height:44px;background:var(--ball);color:#1a0d00;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .btn.big{width:100%;font-size:19px;min-height:54px;margin-top:4px}
 .btn.ghost{background:transparent;color:inherit;border:1px solid currentColor}
-.btn.ok{background:var(--ok);color:#fff}.btn.danger{background:var(--bad);color:#fff;margin-top:10px}
+.btn.ok{background:var(--ok);color:#fff}.btn.kaspi{background:#f14635;color:#fff}.btn.danger{background:var(--bad);color:#fff;margin-top:10px}
 .btn.sm{min-height:38px;padding:6px 12px;font-size:15px}
 .btn.light{background:#fff;color:var(--court)}
 .lnk{background:none;border:0;color:var(--court);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;padding:8px;min-height:40px}
@@ -442,10 +442,13 @@ function vHome() {
   <p class="mute small">Запомните PIN-коды: посмотреть их потом нельзя, можно только сменить.</p>
   <button class="btn big" data-a="mkclub">Создать клуб</button></section>`;
 }
+const PAY_DEF = 'https://qr.kaspi.kz/15271239534607881125127459202588788509449';
+const payUrl = () => { const u = (club && club.pay) || ''; return /^https:\/\/[^\s"'<>]+$/.test(u) ? u : PAY_DEF; };
+const payBtn = (sm) => `<a class="btn kaspi${sm ? ' sm' : ''}" href="${esc(payUrl())}" target="_blank" rel="noopener">Оплатить в Kaspi</a>`;
 function vClub() {
   const T = [['games', 'Игры'], ['vote', 'Оценки'], ['players', 'Игроки', players.length]];
   return `<section class="hero"><h1>${esc(club.name)}</h1><p style="color:#d6e0ff">Ссылку на клуб можно закрепить в группе: там всегда видны ближайшие игры.</p>
-  <div class="row"><button class="btn light" data-a="copy" data-u="${esc(clubUrl())}">Скопировать ссылку</button><a class="btn ghost" href="https://www.instagram.com/galacticos_fc_kz/" target="_blank" rel="noopener">Instagram</a>${isAdmin() ? '<button class="btn ghost" data-a="rename">Переименовать</button>' : ''}${isAdmin() && ctab === 'games' ? `<button class="btn" data-a="newg">${showNew ? 'Скрыть' : '+ Новая игра'}</button>` : ''}</div>
+  <div class="row">${payBtn()}<button class="btn light" data-a="copy" data-u="${esc(clubUrl())}">Скопировать ссылку</button><a class="btn ghost" href="https://www.instagram.com/galacticos_fc_kz/" target="_blank" rel="noopener">Instagram</a>${isAdmin() ? '<button class="btn ghost" data-a="rename">Переименовать</button><button class="btn ghost" data-a="payset">Ссылка оплаты</button>' : ''}${isAdmin() && ctab === 'games' ? `<button class="btn" data-a="newg">${showNew ? 'Скрыть' : '+ Новая игра'}</button>` : ''}</div>
   ${showNew && isAdmin() && ctab === 'games' ? gameForm('ng', null) : ''}</section>
   <nav class="tabs" style="grid-template-columns:repeat(3,minmax(0,1fr))">${T.map(([k, t, c]) => `<button class="${ctab === k ? 'on' : ''}" data-a="ctab" data-t="${k}">${t}${c != null ? ` <small>${c}</small>` : ''}</button>`).join('')}</nav>
   ${ctab === 'vote' ? vVote() : ctab === 'players' ? vPlayers() : vGamesList()}`;
@@ -514,7 +517,7 @@ function vGame() {
   const T = [['reg', 'Запись', signups.length], ['teams', 'Команды'], ['games', 'Игры'], ['table', 'Таблица']];
   return `<a class="back" href="${esc(clubHref())}">← ${esc(club.name)}</a>
   <section class="hero"><h1>${esc(g.title || 'Galacticos FC')}</h1><p>${esc(fmtD(g.start))}, ${fmtT(g.start)}–${fmtT(end)}${g.place ? ' · ' + esc(g.place) : ''}</p><p class="st">${status}</p>
-  <div class="row"><button class="btn light sm" data-a="copy" data-u="${esc(gameUrl())}">Скопировать ссылку</button><a class="btn sm" target="_blank" rel="noopener" href="${esc(waUrl())}">Отправить в WhatsApp</a>${isAdmin() ? `<button class="btn ghost sm" data-a="setg">${showSet ? 'Скрыть' : 'Настройки'}</button>` : ''}</div>
+  <div class="row"><button class="btn light sm" data-a="copy" data-u="${esc(gameUrl())}">Скопировать ссылку</button><a class="btn sm" target="_blank" rel="noopener" href="${esc(waUrl())}">Отправить в WhatsApp</a>${payBtn(1)}${isAdmin() ? `<button class="btn ghost sm" data-a="setg">${showSet ? 'Скрыть' : 'Настройки'}</button>` : ''}</div>
   ${showSet && isAdmin() ? gameForm('eg', g) : ''}</section>
   <nav class="tabs">${T.map(([k, t, c]) => `<button class="${tab === k ? 'on' : ''}" data-a="tab" data-t="${k}">${t}${c != null ? ` <small>${c}</small>` : ''}</button>`).join('')}</nav>
   ${tab === 'reg' ? vReg() : tab === 'teams' ? vTeams() : tab === 'games' ? vGames() : vTable()}`;
@@ -931,6 +934,14 @@ async function act(a, d) {
       modal(`<h2>Название клуба</h2><input id="rnm" maxlength="40" value="${esc(club.name)}"><div class="row"><button class="btn" data-m="ok">Сохранить</button><button class="btn ghost" data-m="0">Отмена</button></div>`, async v => {
         if (v !== 'ok') return; const nm = (document.getElementById('rnm').value || '').trim().slice(0, 40); if (!nm) return;
         try { await S.set(`clubs/${R.c}`, {...club, name: nm}); toast('Название сохранено'); } catch (e) { toast('Не получилось: ' + (e.code || e.message)); }
+      });
+      return;
+    }
+    case 'payset': {
+      modal(`<h2>Ссылка на оплату</h2><p class="mute small">Ссылка из Kaspi QR (pay.kaspi.kz или qr.kaspi.kz). Пусто — стандартная.</p><input id="pyu" maxlength="200" value="${esc(club.pay || '')}" placeholder="${esc(PAY_DEF)}"><div class="row"><button class="btn" data-m="ok">Сохранить</button><button class="btn ghost" data-m="0">Отмена</button></div>`, async v => {
+        if (v !== 'ok') return; const u = (document.getElementById('pyu').value || '').trim();
+        if (u && !/^https:\/\/[^\s"'<>]+$/.test(u)) return toast('Ссылка должна начинаться с https://');
+        try { await S.set(`clubs/${R.c}`, {...club, pay: u}); toast('Ссылка сохранена'); } catch (e) { toast('Не получилось: ' + (e.code || e.message)); }
       });
       return;
     }
