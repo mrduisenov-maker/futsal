@@ -790,10 +790,10 @@ function timerEvents(live, t, rem) {
   const running = !!(t && t.end), cur = {mid: live ? live.id : null, running, rem};
   const p = prevT; prevT = cur;
   if (!p || !live || p.mid !== cur.mid) {
-    if (p && live && running && rem > gmOf(game) * 60 - 3) { if ((game.matches || [])[0] && game.matches[0].id === live.id) say('Добро пожаловать на вечер Galacticos FC!'); sfx('ws'); announce('start', {a: game.teams[live.a].n, b: game.teams[live.b].n}); }
+    if (p && live && running && rem > gmOf(game) * 60 - 3) { sfx('ws'); }
     return;
   }
-  if (running && !p.running) { sfx(rem > gmOf(game) * 60 - 3 ? 'ws' : 'wr'); if (rem > gmOf(game) * 60 - 3) announce('start', {a: game.teams[live.a].n, b: game.teams[live.b].n}); return; }
+  if (running && !p.running) { sfx(rem > gmOf(game) * 60 - 3 ? 'ws' : 'wr'); return; }
   if (!running || !p.running) return;
   const cross = s => p.rem > s && rem <= s;
   if (cross(60) && gmOf(game) * 60 > 70) { sfx('b2'); announce('minute'); }
