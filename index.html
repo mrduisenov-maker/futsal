@@ -402,6 +402,8 @@ const clubUrl = () => isMain() ? base() : `${base()}#c=${R.c}`;
 const gameUrl = () => isMain() ? `${base()}#g=${R.g}` : `${base()}#c=${R.c}&g=${R.g}`;
 const clubHref = () => isMain() ? '#' : `#c=${eu(R.c)}`;
 const gameHref = id => isMain() ? `#g=${eu(id)}` : `#c=${eu(R.c)}&g=${eu(id)}`;
+const waList = (list, note) => `https://wa.me/?text=${eu(`⚽ ${game.title || 'Galacticos FC'} — ${fmtD(game.start)}, ${fmtT(game.start)}${note ? '\n' + note : ''}\nЗаписались: ${list.length}\n${list.map((n, i) => `${i + 1}. ${n}`).join('\n')}\n\nЗаписаться: ${gameUrl()}`)}`;
+const shareList = (title, list, note) => modal(`<h2>${esc(title)}</h2><p>Отправить обновлённый список в группу?</p><div class="row"><a class="btn" data-m="0" target="_blank" rel="noopener" href="${esc(waList(list, note))}">Отправить в WhatsApp</a><button class="btn ghost" data-m="0">Не надо</button></div>`, () => {});
 const waUrl = () => `https://wa.me/?text=${eu(`${game.title || 'Galacticos FC'}: ${fmtD(game.start)}, ${fmtT(game.start)}${game.place ? ', ' + game.place : ''}. Записывайся: ${gameUrl()}`)}`;
 
 /* ---------- отрисовка ---------- */
@@ -976,7 +978,7 @@ async function act(a, d) {
       if (!me) return whoModal();
       const P = plById(me); if (!P) return whoModal();
       await S.set(`${gPath()}/signups/${me}`, {name: P.name, at: Date.now()});
-      return toast('Записал! До встречи на поле');
+      return shareList('Вы записаны! До встречи на поле', [...signups.filter(s => s.id !== me).map(s => s.name), P.name], `+ ${P.name}`);
     }
     case 'addp': {
       const nm = (drafts.an || '').trim().slice(0, 40); if (!nm) return toast('Впишите имя игрока');
@@ -1009,7 +1011,8 @@ async function act(a, d) {
     }
     case 'unsign':
       if (d.id !== me && !(await ask('Убрать игрока из списка?', 'Убрать'))) return;
-      return S.del(`${gPath()}/signups/${d.id}`);
+      { const gone = (signups.find(s => s.id === d.id) || {}).name; await S.del(`${gPath()}/signups/${d.id}`);
+        if (d.id === me) return shareList('Вы выписались', signups.filter(s => s.id !== d.id).map(s => s.name), gone ? `− ${gone} не придёт` : ''); return; }
     case 'draw': return doDraw(false);
     case 'redraw': if (await ask('Перебросить команды заново? Счёт всех игр обнулится.', 'Перебросить')) await doDraw(false); return;
     case 'tc': {
