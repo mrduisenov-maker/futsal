@@ -161,6 +161,11 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid 
 .fsk>div{display:grid;justify-items:center;margin-bottom:8px}
 .fsk span{font-family:"Barlow Condensed",sans-serif;font-size:28px;line-height:1}
 .fsk small{font-size:12px}
+.pscale{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.pscale>*{display:grid;justify-items:center;gap:2px;padding:8px 2px;border-radius:10px;border:1px solid rgba(0,0,0,.15);background:rgba(255,255,255,.55);font:inherit;font-size:12px;color:inherit;cursor:pointer}
+.pscale>.on{background:#16224a;color:#fff;border-color:#16224a;font-weight:700}
+.pscale small{font-size:16px;font-weight:700}
+.ptag{font-size:11px;padding:1px 6px;border-radius:8px;background:rgba(22,34,74,.1);color:#16224a}
 .snd{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
 .tgl{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;min-height:44px;padding:6px 14px;cursor:pointer}
 .tgl.on{background:var(--ok);border-color:var(--ok);color:#fff}
@@ -282,13 +287,17 @@ function makeMatches(g, n) {
 }
 /* ---------- рейтинг ---------- */
 const SK = ['Скорость', 'Удар', 'Пас', 'Дриблинг', 'Защита', 'Выносливость'];
+const POS = ['Ворота', 'Защита', 'Полузащита', 'Нападение'];
+const okPos = x => Number.isInteger(x) && x >= 0 && x < 4;
+const posScale = (cnt, sel, pick) => `<div class="pscale">${POS.map((k, i) => `<${pick ? `button type="button" data-pos="${i}"` : 'div'} class="${i === sel ? 'on' : ''}">${k}${cnt ? `<small>${cnt[i]}</small>` : ''}</${pick ? 'button' : 'div'}>`).join('')}</div>`;
 const plById = id => players.find(x => x.id === id);
 function getRT() {
   if (rtCache) return rtCache;
   const acc = {};
   for (const v of votes) {
     if (!Array.isArray(v.s) || v.s.length !== 6 || !v.pid) continue;
-    const a = acc[v.pid] || (acc[v.pid] = {n: 0, sum: [0, 0, 0, 0, 0, 0]});
+    const a = acc[v.pid] || (acc[v.pid] = {n: 0, sum: [0, 0, 0, 0, 0, 0], pc: [0, 0, 0, 0]});
+    if (okPos(v.pos)) a.pc[v.pos]++;
     a.n++; v.s.forEach((x, i) => { a.sum[i] += Math.max(1, Math.min(10, +x || 1)); });
   }
   const out = {};
@@ -297,9 +306,10 @@ function getRT() {
     if (a && a.n) {
       const sk = a.sum.map(x => x / a.n), avg = sk.reduce((x, y) => x + y, 0) / 6;
       const b = +p.base || 0, mix = b ? (avg * a.n + b * 2) / (a.n + 2) : avg; /* стартовая оценка = 2 голоса */
-      out[p.id] = {ovr: Math.round(mix * 10), sk, n: a.n};
+      const pn = a.pc.reduce((x, y) => x + y, 0), top = pn ? a.pc.indexOf(Math.max(...a.pc)) : -1;
+      out[p.id] = {ovr: Math.round(mix * 10), sk, n: a.n, pc: a.pc, pn, top};
     }
-    else out[p.id] = {ovr: Math.round((+p.base || 5) * 10), sk: null, n: 0};
+    else out[p.id] = {ovr: Math.round((+p.base || 5) * 10), sk: null, n: 0, pc: [0, 0, 0, 0], pn: 0, top: -1};
   }
   return (rtCache = out);
 }
@@ -478,14 +488,14 @@ function vVote() {
   const list = players.filter(p => p.id !== me), done = list.filter(p => myVote(p.id)).length;
   return `<section class="card"><h2>Оценки игроков</h2><p class="mute small">Вы: <b>${esc((plById(me) || {}).name || '?')}</b>. Оцените каждого по 6 навыкам от 1 до 10. Голоса анонимные: никто не видит, кто сколько поставил. Себя оценить нельзя. Оценку можно поменять.</p>
   <p><b>Оценено ${done} из ${list.length}</b></p>
-  ${list.length ? `<ol class="plist">${list.map(p => `<li><span>${esc(p.name)}</span>${myVote(p.id) ? '<span class="okt small">✓ оценён</span>' : '<span class="tag reg">нет оценки</span>'}<button class="btn ghost sm" data-a="vote" data-id="${esc(p.id)}">${myVote(p.id) ? 'Изменить' : 'Оценить'}</button></li>`).join('')}</ol>` : '<p class="mute">Пока в клубе нет других игроков.</p>'}</section>`;
+  ${list.length ? `<ol class="plist">${list.map(p => `<li><span>${esc(p.name)}</span>${myVote(p.id) ? (okPos(myVote(p.id).pos) ? '<span class="okt small">✓ оценён</span>' : '<span class="tag reg">нет позиции</span>') : '<span class="tag reg">нет оценки</span>'}<button class="btn ghost sm" data-a="vote" data-id="${esc(p.id)}">${myVote(p.id) ? 'Изменить' : 'Оценить'}</button></li>`).join('')}</ol>` : '<p class="mute">Пока в клубе нет других игроков.</p>'}</section>`;
 }
 function vPlayers() {
   const adm = isAdmin(), RT = getRT();
   return `<section class="card"><h2>Игроки клуба: ${players.length}</h2>
   ${adm ? `<div class="add"><input id="anp" maxlength="40" value="${val('anp', '')}" placeholder="Имя и фамилия нового игрока"><button class="btn" data-a="addpl">Добавить</button></div>
   <p class="mute small">Рейтинг видите только вы. Он считается по голосам. Пока голосов нет, берётся стартовая оценка («старт»). «закреп.» — игрок всегда попадает в эту команду.</p>` : '<p class="mute small">Новые игроки добавляются сами, когда выбирают «Меня нет в списке».</p>'}
-  ${players.length ? `<ol class="plist ${adm ? 'pl2' : ''}">${players.map(p => { const r = RT[p.id]; return `<li><span>${esc(p.name)}${p.id === me ? ' <small class="mute">(вы)</small>' : ''}${adm ? ` <small class="mute">· ${r.n ? r.n + ' гол.' : 'нет голосов'}</small>` : ''}</span>
+  ${players.length ? `<ol class="plist ${adm ? 'pl2' : ''}">${players.map(p => { const r = RT[p.id]; return `<li><span>${esc(p.name)}${p.id === me ? ' <small class="mute">(вы)</small>' : ''}${r.top >= 0 ? ` <small class="ptag">${POS[r.top]}</small>` : ''}${adm ? ` <small class="mute">· ${r.n ? r.n + ' гол.' : 'нет голосов'}</small>` : ''}</span>
     ${adm ? `<b class="ovr" data-a="card" data-id="${esc(p.id)}">${r.ovr}</b>
     <select class="base" data-base="${esc(p.id)}" aria-label="Стартовая оценка">${['', 3, 4, 5, 6, 7, 8, 9].map(x => `<option value="${x}"${String(p.base ?? '') === String(x) ? ' selected' : ''}>${x === '' ? 'старт' : 'старт ' + x}</option>`).join('')}</select>
     ${fixBtn(p)}<button class="x" data-a="delpl" data-id="${esc(p.id)}" aria-label="Удалить">×</button>` : ''}</li>`; }).join('')}</ol>` : '<p class="mute">Пока пусто.</p>'}</section>`;
@@ -868,18 +878,21 @@ function voteModal(pid) {
   const old = myVote(pid), cur = old && Array.isArray(old.s) ? old.s : [5, 5, 5, 5, 5, 5];
   modal(`<h2>${esc(P.name)}</h2><p class="mute small">1 — слабо, 10 — очень сильно. Голос анонимный.</p>
   ${SK.map((k, i) => `<label style="margin-bottom:6px">${k}: <b id="vl${i}">${cur[i]}</b><input class="vsl" data-i="${i}" type="range" min="1" max="10" step="1" value="${cur[i]}"></label>`).join('')}
+  <p style="margin:10px 0 4px"><b>Где лучше играет?</b></p>${posScale(null, old && okPos(old.pos) ? old.pos : -1, true)}
   <div class="row"><button class="btn" data-m="ok">Сохранить</button><button class="btn ghost" data-m="0">Отмена</button></div>`, async v => {
     if (v == null || v === '0') return;
     const sc = [...document.querySelectorAll('#mbox .vsl')].map(x => Math.max(1, Math.min(10, Math.round(+x.value) || 5)));
     if (sc.length !== 6) return;
-    try { await S.set(`clubs/${R.c}/votes/${S.uid}_${pid}`, {pid, s: sc, at: Date.now()}); toast('Оценка сохранена'); }
+    const pb = document.querySelector('#mbox .pscale .on'), pos = pb ? +pb.dataset.pos : null;
+    try { await S.set(`clubs/${R.c}/votes/${S.uid}_${pid}`, okPos(pos) ? {pid, s: sc, pos, at: Date.now()} : {pid, s: sc, at: Date.now()}); toast('Оценка сохранена'); }
     catch (e) { console.warn(e); toast('Не получилось сохранить оценку'); }
   });
 }
 function cardModal(pid) {
   const P = plById(pid), r = getRT()[pid]; if (!P || !r) return;
   modal(`<div class="fcard"><div class="fo">${r.ovr}</div><div class="fn">${esc(P.name)}</div>
-  ${r.sk ? `<div class="fsk">${SK.map((k, i) => `<div><span>${Math.round(r.sk[i] * 10)}</span><small>${k}</small></div>`).join('')}</div><p class="small">Голосов: ${r.n}</p>` : `<p class="small">Голосов пока нет. Рейтинг взят из стартовой оценки.</p>`}</div>
+  ${r.sk ? `<div class="fsk">${SK.map((k, i) => `<div><span>${Math.round(r.sk[i] * 10)}</span><small>${k}</small></div>`).join('')}</div><p class="small">Голосов: ${r.n}</p>` : `<p class="small">Голосов пока нет. Рейтинг взят из стартовой оценки.</p>`}
+  ${r.pn ? `<p class="small" style="margin:8px 0 4px">Позиция: <b>${POS[r.top]}</b></p>${posScale(r.pc, r.top)}` : ''}</div>
   <div class="row"><button class="btn" data-m="0">Закрыть</button></div>`, () => {});
 }
 function pickManyModal() {
@@ -1079,6 +1092,8 @@ async function act(a, d) {
 
 /* ---------- события ---------- */
 document.addEventListener('click', async e => {
+  const pp = e.target.closest('#mbox [data-pos]');
+  if (pp) { pp.parentNode.querySelectorAll('[data-pos]').forEach(x => x.classList.toggle('on', x === pp)); return; }
   const mb = e.target.closest('[data-m]');
   if (mb) { const inp = document.querySelector('#mbox input:not([readonly])'); return closeModal(mb.dataset.m === 'ok' && document.getElementById('pinIn') ? (inp ? inp.value : '') : mb.dataset.m); }
   if (e.target.id === 'modal') return closeModal(null);
