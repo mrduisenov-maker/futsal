@@ -258,8 +258,9 @@ let recOpen = false, setOpen = false, resFile = null;
 let sounds = {}, prevT = null, recBuf = {}, wake = null, autoStartTried = null;
 let drafts = {}, showNew = false, showPins = false, showSet = false, autoTried = null, audio = null, lastRem = null;
 const gPath = () => `clubs/${R.c}/games/${R.g}`;
-const isAdmin = () => role === 'admin';
-const canScore = () => role === 'admin' || role === 'score';
+const isDev = () => role === 'dev';
+const isAdmin = () => role === 'admin' || role === 'dev';
+const canScore = () => role === 'admin' || role === 'score' || role === 'dev';
 const val = (id, def) => esc(drafts[id] ?? def);
 
 /* ---------- время ---------- */
@@ -467,7 +468,7 @@ function roleBar() {
   if (!R.c || !club) { w.innerHTML = ''; return; }
   const P = me && plById(me);
   w.innerHTML = (P ? `<button class="lnk light" data-a="whoami" title="Сменить">${esc(P.name.split(' ')[0])}</button>` : '')
-    + (role ? `<span class="badge">${role === 'admin' ? 'Админ' : 'Ведёт счёт'}</span><button class="lnk light" data-a="logout">выйти</button>`
+    + (role ? `<span class="badge">${role === 'dev' ? 'Разработчик' : role === 'admin' ? 'Админ' : 'Игрок'}</span><button class="lnk light" data-a="logout">выйти</button>`
     : `<button class="btn light sm" data-a="pin">PIN</button>`);
 }
 function vHome() {
@@ -518,13 +519,13 @@ function vVote() {
   ${list.length ? `<ol class="plist">${list.map(p => `<li><span>${esc(p.name)}</span>${myVote(p.id) ? '<span class="okt small">✓ оценён</span>' : '<span class="tag reg">нет оценки</span>'}<button class="btn ghost sm" data-a="vote" data-id="${esc(p.id)}">${myVote(p.id) ? 'Изменить' : 'Оценить'}</button></li>`).join('')}</ol>` : '<p class="mute">Пока в клубе нет других игроков.</p>'}</section>`;
 }
 function vPlayers() {
-  const adm = isAdmin(), RT = getRT();
+  const adm = isAdmin(), dev = isDev(), RT = getRT();
   return `<section class="card"><h2>Игроки клуба: ${players.length}</h2>
   ${adm ? `<div class="add"><input id="anp" maxlength="40" value="${val('anp', '')}" placeholder="Имя и фамилия нового игрока"><button class="btn" data-a="addpl">Добавить</button></div>
-  <p class="mute small">Рейтинг видите только вы. Он считается по голосам. Пока голосов нет, берётся стартовая оценка («старт»). «закреп.» — игрок всегда попадает в эту команду.</p>` : '<p class="mute small">Новые игроки добавляются сами, когда выбирают «Меня нет в списке».</p>'}
-  ${players.length ? `<ol class="plist ${adm ? 'pl2' : ''}">${players.map(p => { const r = RT[p.id]; return `<li><span>${esc(p.name)}${p.id === me ? ' <small class="mute">(вы)</small>' : ''}${adm ? ` <small class="mute">· ${r.n ? r.n + ' гол.' : 'нет голосов'}</small>` : ''}</span>
-    ${adm ? `<b class="ovr" data-a="card" data-id="${esc(p.id)}">${r.ovr}</b>
-    <select class="base" data-base="${esc(p.id)}" aria-label="Стартовая оценка">${['', 3, 4, 5, 6, 7, 8, 9].map(x => `<option value="${x}"${String(p.base ?? '') === String(x) ? ' selected' : ''}>${x === '' ? 'старт' : 'старт ' + x}</option>`).join('')}</select>
+  <p class="mute small">${dev ? 'Рейтинг видите только вы. Он считается по голосам и форме. Пока голосов нет, берётся стартовая оценка («старт»). ' : ''}«закреп.» — игрок всегда попадает в эту команду.</p>` : '<p class="mute small">Новые игроки добавляются сами, когда выбирают «Меня нет в списке».</p>'}
+  ${players.length ? `<ol class="plist ${adm ? 'pl2' : ''}">${players.map(p => { const r = RT[p.id]; return `<li><span>${esc(p.name)}${p.id === me ? ' <small class="mute">(вы)</small>' : ''}${dev ? ` <small class="mute">· ${r.n ? r.n + ' гол.' : 'нет голосов'}</small>` : ''}</span>
+    ${adm ? `${dev ? `<b class="ovr" data-a="card" data-id="${esc(p.id)}">${r.ovr}</b>
+    <select class="base" data-base="${esc(p.id)}" aria-label="Стартовая оценка">${['', 3, 4, 5, 6, 7, 8, 9].map(x => `<option value="${x}"${String(p.base ?? '') === String(x) ? ' selected' : ''}>${x === '' ? 'старт' : 'старт ' + x}</option>`).join('')}</select>` : ''}
     ${fixBtn(p)}<button class="x" data-a="delpl" data-id="${esc(p.id)}" aria-label="Удалить">×</button>` : ''}</li>`; }).join('')}</ol>` : '<p class="mute">Пока пусто.</p>'}</section>`;
 }
 function gameForm(p, g) {
@@ -545,8 +546,8 @@ function gameForm(p, g) {
 function pinsCard() {
   if (!setOpen) return `<section class="card"><button class="fold" data-a="setx">Настройки клуба <span>▸</span></button></section>`;
   return `<section class="card"><button class="fold" data-a="setx">Настройки клуба <span>▾</span></button><div class="row"><button class="btn ghost" data-a="rename">Переименовать клуб</button><button class="btn ghost" data-a="payset">Ссылка оплаты</button></div><h2 style="margin-top:14px">PIN-коды</h2>${showPins
-    ? `<div class="two"><label>Новый PIN админа<input id="npa" inputmode="numeric" maxlength="8" value="${val('npa', '')}"></label><label>Новый PIN игры<input id="nps" inputmode="numeric" maxlength="8" value="${val('nps', '')}"></label></div><label>Пароль для смены PIN<input id="npw" type="password" maxlength="40" autocomplete="off" value="${val('npw', '')}"></label><button class="btn" data-a="savepins">Сохранить</button> <button class="btn ghost" data-a="pins">Отмена</button>`
-    : `<p class="mute small">PIN игры дайте тем, кто ведёт счёт. PIN админа — только у вас.</p><button class="btn ghost" data-a="pins">Сменить PIN-коды</button>`}</section>`;
+    ? `<label>Новый PIN разработчика<input id="npd" inputmode="numeric" maxlength="8" value="${val('npd', '')}"></label><div class="two"><label>Новый PIN админа<input id="npa" inputmode="numeric" maxlength="8" value="${val('npa', '')}"></label><label>Новый PIN игрока<input id="nps" inputmode="numeric" maxlength="8" value="${val('nps', '')}"></label></div><label>Пароль для смены PIN<input id="npw" type="password" maxlength="40" autocomplete="off" value="${val('npw', '')}"></label><button class="btn" data-a="savepins">Сохранить</button> <button class="btn ghost" data-a="pins">Отмена</button>`
+    : `<p class="mute small">PIN игрока — всем, кто ведёт матч. PIN админа — тем, кто управляет играми. PIN разработчика — только у вас.</p><button class="btn ghost" data-a="pins">Сменить PIN-коды</button>`}</section>`;
 }
 function vGame() {
   const g = game, end = g.start + g.dur * 60000;
@@ -577,8 +578,8 @@ function vReg() {
   <div class="add"><input id="an" maxlength="40" value="${val('an', '')}" placeholder="Новый игрок (его нет в базе)"><button class="btn" data-a="addp">Добавить</button></div>` : ''}
   </section>
   <section class="card"><h2>Записались: ${signups.length}</h2>
-  <p class="mute small">${signups.length >= 4 ? `Будет команд: ${k}${g.tc ? '' : ' (авто)'}` : 'Нужно хотя бы 4 игрока'}${adm ? ' · рейтинг видите только вы' : ''}</p>
-  ${signups.length ? `<ol class="plist">${signups.map(s => `<li><span>${esc(s.name)}${s.id === me ? ' <small class="mute">(вы)</small>' : ''}</span>${adm ? ovrTxt(s.id) : ''}${(s.id === me && open) || adm ? `<button class="x" data-a="unsign" data-id="${esc(s.id)}" aria-label="Убрать">×</button>` : ''}</li>`).join('')}</ol>` : '<p class="mute">Пока никто не записался. Отправьте ссылку в группу.</p>'}</section>`;
+  <p class="mute small">${signups.length >= 4 ? `Будет команд: ${k}${g.tc ? '' : ' (авто)'}` : 'Нужно хотя бы 4 игрока'}${isDev() ? ' · рейтинг видите только вы' : ''}</p>
+  ${signups.length ? `<ol class="plist">${signups.map(s => `<li><span>${esc(s.name)}${s.id === me ? ' <small class="mute">(вы)</small>' : ''}</span>${isDev() ? ovrTxt(s.id) : ''}${(s.id === me && open) || adm ? `<button class="x" data-a="unsign" data-id="${esc(s.id)}" aria-label="Убрать">×</button>` : ''}</li>`).join('')}</ol>` : '<p class="mute">Пока никто не записался. Отправьте ссылку в группу.</p>'}</section>`;
 }
 function vTeams() {
   const g = game, teams = g.teams || [], adm = isAdmin(), tc = g.tc || 0;
@@ -588,8 +589,8 @@ function vTeams() {
   if (!teams.length) return `<section class="card"><p>Команды появятся после жеребьёвки — в <b>${fmtT(g.drawAt)}</b>, за час до игры.</p>${adm ? `${chips}<button class="btn big" data-a="draw">Жеребьёвка сейчас</button>` : ''}</section>`;
   const isSel = (t, i) => sel && sel.t === t && sel.i === i;
   return `<div class="teams">${teams.map((t, ti) => `<section class="team" style="--tc:${safeColor(t.c)}"><header><b>${esc(t.n)}</b><span class="tovr">${teamOvr(t)}</span>${adm && sel && sel.t !== ti ? `<button class="chip" data-a="moveto" data-t="${ti}">сюда</button>` : ''}</header>
-    <ol>${t.p.map((p, i) => `<li class="pl"><button class="pbtn ${isSel(ti, i) ? 'sel' : ''}" ${adm ? `data-a="pick" data-t="${ti}" data-i="${i}"` : 'disabled'}>${esc(p.name)}${adm ? ovrTxt(p.id) + ((plById(p.id) || {}).fix === ti ? '<span class="pin">закреп.</span>' : '') : ''}</button></li>`).join('')}</ol></section>`).join('')}</div>
-  ${free.length ? `<section class="card"><h2>Без команды</h2><p class="mute small">Записались после жеребьёвки.${adm ? ' Нажмите на игрока, потом «сюда» у нужной команды.' : ''}</p><div class="row">${free.map(s => `<button class="pbtn ${sel && sel.u === s.id ? 'sel' : ''}" ${adm ? `data-a="pickf" data-id="${esc(s.id)}"` : 'disabled'}>${esc(s.name)}${adm ? ovrTxt(s.id) : ''}</button>`).join('')}</div></section>` : ''}
+    <ol>${t.p.map((p, i) => `<li class="pl"><button class="pbtn ${isSel(ti, i) ? 'sel' : ''}" ${adm ? `data-a="pick" data-t="${ti}" data-i="${i}"` : 'disabled'}>${esc(p.name)}${adm ? (isDev() ? ovrTxt(p.id) : '') + ((plById(p.id) || {}).fix === ti ? '<span class="pin">закреп.</span>' : '') : ''}</button></li>`).join('')}</ol></section>`).join('')}</div>
+  ${free.length ? `<section class="card"><h2>Без команды</h2><p class="mute small">Записались после жеребьёвки.${adm ? ' Нажмите на игрока, потом «сюда» у нужной команды.' : ''}</p><div class="row">${free.map(s => `<button class="pbtn ${sel && sel.u === s.id ? 'sel' : ''}" ${adm ? `data-a="pickf" data-id="${esc(s.id)}"` : 'disabled'}>${esc(s.name)}${isDev() ? ovrTxt(s.id) : ''}</button>`).join('')}</div></section>` : ''}
   <p class="mute small" style="text-align:center">Число в углу — средний рейтинг команды. Чем ближе числа, тем ровнее команды.</p>
   <section class="card">${adm ? `<p class="mute small">Чтобы поменять двух игроков местами, нажмите на одного, потом на другого.</p>${sel && sel.t != null ? '<button class="btn ghost sm" data-a="rmp">Убрать из команды</button>' : ''}${chips}` : ''}
   <div class="row">${adm ? '<button class="btn ghost" data-a="redraw">Перебросить заново</button>' : ''}<button class="btn ghost" data-a="anim">Показать жеребьёвку</button></div></section>`;
@@ -750,7 +751,7 @@ async function copy(u) {
   catch (e) { modal(`<p>Скопируйте ссылку:</p><input value="${esc(u)}" readonly><div class="row"><button class="btn" data-m="0">Готово</button></div>`, () => {}); }
 }
 function pinModal() {
-  modal(`<h2>Вход по PIN</h2><p class="mute small">PIN игры — чтобы вести счёт. PIN админа — для всего остального.</p><input id="pinIn" type="password" inputmode="numeric" maxlength="8" autocomplete="off"><div class="row"><button class="btn" data-m="ok">Войти</button><button class="btn ghost" data-m="0">Отмена</button></div>`,
+  modal(`<h2>Вход по PIN</h2><p class="mute small">PIN игрока — команды и ведение матча. PIN админа — управление играми. PIN разработчика — всё, включая оценки.</p><input id="pinIn" type="password" inputmode="numeric" maxlength="8" autocomplete="off"><div class="row"><button class="btn" data-m="ok">Войти</button><button class="btn ghost" data-m="0">Отмена</button></div>`,
     async v => { if (v == null || v === '0' && !document.getElementById('pinIn')) return; if (v === '0') return; const ok = await joinRole(String(v).trim()); toast(ok ? 'Готово, PIN принят' : 'Неверный PIN'); });
 }
 async function joinRole(pin) {
@@ -758,10 +759,10 @@ async function joinRole(pin) {
   if (!pin) return false;
   if (S.local) {
     const s = await S.get(`clubs/${R.c}/secret/pins`) || {};
-    const r = pin === s.admin ? 'admin' : pin === s.score ? 'score' : null;
+    const r = pin === s.dev ? 'dev' : pin === s.admin ? 'admin' : pin === s.score ? 'score' : null;
     if (!r) return false; await S.set(p, {role: r, pin}); return true;
   }
-  for (const r of ['admin', 'score']) { try { await S.set(p, {role: r, pin}); return true; } catch (e) {} }
+  for (const r of ['dev', 'admin', 'score']) { try { await S.set(p, {role: r, pin}); return true; } catch (e) {} }
   return false;
 }
 
@@ -1057,14 +1058,14 @@ async function act(a, d) {
     case 'delg': if (await ask('Удалить эту игру совсем?', 'Удалить')) { await S.del(gPath()); location.hash = 'c=' + R.c; } return;
     case 'pins': showPins = !showPins; return paint();
     case 'savepins': {
-      const pa = (drafts.npa || '').trim(), ps = (drafts.nps || '').trim();
-      if (!/^\d{4,8}$/.test(pa) || !/^\d{4,8}$/.test(ps)) return toast('PIN — от 4 до 8 цифр');
-      if (pa === ps) return toast('PIN-коды должны быть разными');
+      const pd = (drafts.npd || '').trim(), pa = (drafts.npa || '').trim(), ps = (drafts.nps || '').trim();
+      if (![pd, pa, ps].every(x => /^\d{4,8}$/.test(x))) return toast('Заполните все 3 PIN — от 4 до 8 цифр');
+      if (new Set([pd, pa, ps]).size < 3) return toast('PIN-коды должны быть разными');
       const pw = drafts.npw || '';
       if (!pw) return toast('Введите пароль для смены PIN');
-      try { await S.set(`clubs/${R.c}/secret/pins`, {admin: pa, score: ps, pw}); }
+      try { await S.set(`clubs/${R.c}/secret/pins`, {dev: pd, admin: pa, score: ps, pw}); }
       catch (e) { return toast(e && e.code === 'permission-denied' ? 'Неверный пароль' : 'Не получилось: ' + ((e && e.code) || '')); }
-      await S.set(`clubs/${R.c}/members/${S.uid}`, {role: 'admin', pin: pa});
+      await S.set(`clubs/${R.c}/members/${S.uid}`, {role: 'dev', pin: pd});
       clearDrafts('np'); delete drafts.npw; showPins = false; paint(); return toast('PIN-коды обновлены');
     }
     case 'tab': tab = d.t; sel = null; return paint();
@@ -1090,7 +1091,7 @@ async function act(a, d) {
     case 'ctab': ctab = d.t; showNew = false; return paint();
     case 'govote': if (R.g) { location.hash = 'c=' + R.c; } ctab = 'vote'; return paint();
     case 'vote': return voteModal(d.id);
-    case 'card': return cardModal(d.id);
+    case 'card': return isDev() ? cardModal(d.id) : undefined;
     case 'recx': recOpen = !recOpen; return paint();
     case 'setx': setOpen = !setOpen; return paint();
     case 'resimg': return resultImage();
