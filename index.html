@@ -523,11 +523,10 @@ function vPlayers() {
   const adm = isAdmin(), dev = isDev(), RT = getRT();
   return `<section class="card"><h2>Игроки клуба: ${players.length}</h2>
   ${adm ? `<div class="add"><input id="anp" maxlength="40" value="${val('anp', '')}" placeholder="Имя и фамилия нового игрока"><button class="btn" data-a="addpl">Добавить</button></div>
-  <p class="mute small">${dev ? 'Рейтинг видите только вы. Он считается по 6 навыкам из голосов, вашей оценке «вратарь» и форме. Пока голосов нет, берётся «старт». ' : ''}«закреп.» — игрок всегда попадает в эту команду.</p>` : '<p class="mute small">Новые игроки добавляются сами, когда выбирают «Меня нет в списке».</p>'}
+  <p class="mute small">${dev ? 'Рейтинг видите только вы. Он считается по 6 навыкам из голосов, вашей оценке «Вратарь» (ставится в окне оценки) и форме. Пока голосов нет, берётся «старт». ' : ''}«закреп.» — игрок всегда попадает в эту команду.</p>` : '<p class="mute small">Новые игроки добавляются сами, когда выбирают «Меня нет в списке».</p>'}
   ${players.length ? `<ol class="plist ${adm ? 'pl2' : ''}">${players.map(p => { const r = RT[p.id]; return `<li><span>${esc(p.name)}${p.id === me ? ' <small class="mute">(вы)</small>' : ''}${dev ? ` <small class="mute">· ${r.n ? r.n + ' гол.' : 'нет голосов'}</small>` : ''}</span>
     ${adm ? `${dev ? `<b class="ovr" data-a="card" data-id="${esc(p.id)}">${r.ovr}</b>
-    <select class="base" data-base="${esc(p.id)}" aria-label="Стартовая оценка">${['', 3, 4, 5, 6, 7, 8, 9].map(x => `<option value="${x}"${String(p.base ?? '') === String(x) ? ' selected' : ''}>${x === '' ? 'старт' : 'старт ' + x}</option>`).join('')}</select>
-    <select class="base" data-gk="${esc(p.id)}" aria-label="Вратарь">${['', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(x => `<option value="${x}"${String(okGk(p.gk) || '') === String(x) ? ' selected' : ''}>${x === '' ? 'вратарь' : 'вратарь ' + x}</option>`).join('')}</select>` : ''}
+    <select class="base" data-base="${esc(p.id)}" aria-label="Стартовая оценка">${['', 3, 4, 5, 6, 7, 8, 9].map(x => `<option value="${x}"${String(p.base ?? '') === String(x) ? ' selected' : ''}>${x === '' ? 'старт' : 'старт ' + x}</option>`).join('')}</select>` : ''}
     ${fixBtn(p)}<button class="x" data-a="delpl" data-id="${esc(p.id)}" aria-label="Удалить">×</button>` : ''}</li>`; }).join('')}</ol>` : '<p class="mute">Пока пусто.</p>'}</section>`;
 }
 function gameForm(p, g) {
@@ -964,10 +963,13 @@ function voteModal(pid) {
   const old = myVote(pid), cur = old && Array.isArray(old.s) ? old.s : [5, 5, 5, 5, 5, 5];
   modal(`<h2>${esc(P.name)}</h2><p class="mute small">1 — слабо, 10 — очень сильно. Голос анонимный.</p>
   ${SK.map((k, i) => `<label style="margin-bottom:6px">${k}: <b id="vl${i}">${cur[i]}</b><input class="vsl" data-i="${i}" type="range" min="1" max="10" step="1" value="${cur[i]}"></label>`).join('')}
+  ${isDev() ? `<label style="margin-bottom:6px">Вратарь <small class="mute">(видите только вы)</small>: <b id="vlgk">${okGk(P.gk) || '—'}</b><input class="vsl vgk" type="range" min="1" max="10" step="1" value="${okGk(P.gk) || 5}"></label>` : ''}
   <div class="row"><button class="btn" data-m="ok">Сохранить</button><button class="btn ghost" data-m="0">Отмена</button></div>`, async v => {
     if (v == null || v === '0') return;
-    const sc = [...document.querySelectorAll('#mbox .vsl')].map(x => Math.max(1, Math.min(10, Math.round(+x.value) || 5)));
+    const sc = [...document.querySelectorAll('#mbox .vsl:not(.vgk)')].map(x => Math.max(1, Math.min(10, Math.round(+x.value) || 5)));
     if (sc.length !== 6) return;
+    const gEl = document.querySelector('#mbox .vgk');
+    if (gEl && isDev() && (gEl.dataset.t || okGk(P.gk))) { const gv = okGk(Math.round(+gEl.value)); if (gv && gv !== okGk(P.gk)) S.set(`clubs/${R.c}/players/${P.id}`, {...stripId(P), gk: gv}).catch(() => toast('Не получилось сохранить «Вратаря»')); }
     try { await S.set(`clubs/${R.c}/votes/${S.uid}_${pid}`, {pid, s: sc, at: Date.now()}); toast('Оценка сохранена'); }
     catch (e) { console.warn(e); toast('Не получилось сохранить оценку'); }
   });
@@ -1200,6 +1202,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('input', e => {
   const t = e.target;
+  if (t.classList && t.classList.contains('vgk')) { t.dataset.t = '1'; const l = document.getElementById('vlgk'); if (l) l.textContent = t.value; return; }
   if (t.classList && t.classList.contains('vsl')) { const l = document.getElementById('vl' + t.dataset.i); if (l) l.textContent = t.value; }
   if (t.id === 'whoq') { const q = key(t.value); document.querySelectorAll('#wholist .wsel').forEach(b => { b.style.display = !q || b.dataset.n.includes(q) ? '' : 'none'; }); }
 });
