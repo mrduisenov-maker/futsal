@@ -286,6 +286,7 @@ function makeMatches(g, n) {
 }
 /* ---------- рейтинг ---------- */
 const SK = ['Скорость', 'Удар', 'Пас', 'Дриблинг', 'Защита', 'Выносливость'];
+const okGk = x => { x = +x; return Number.isInteger(x) && x >= 1 && x <= 10 ? x : 0; };
 const plById = id => players.find(x => x.id === id);
 /* форма: раз в месяц по результатам вечеров, не больше ±3 за месяц */
 const MON = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
@@ -330,11 +331,11 @@ function getRT() {
   for (const p of players) {
     const a = acc[p.id];
     if (a && a.n) {
-      const sk = a.sum.map(x => x / a.n), avg = sk.reduce((x, y) => x + y, 0) / 6;
+      const gk = okGk(p.gk), sk = a.sum.map(x => x / a.n), avg6 = sk.reduce((x, y) => x + y, 0) / 6, avg = gk ? (avg6 * 6 + gk) / 7 : avg6;
       const b = +p.base || 0, mix = b ? (avg * a.n + b * 2) / (a.n + 2) : avg; /* стартовая оценка = 2 голоса */
       out[p.id] = {ovr: Math.round(mix * 10), sk, n: a.n};
     }
-    else out[p.id] = {ovr: Math.round((+p.base || 5) * 10), sk: null, n: 0};
+    else { const gk = okGk(p.gk), b = +p.base || 5; out[p.id] = {ovr: Math.round((gk ? (b * 6 + gk) / 7 : b) * 10), sk: null, n: 0}; }
     const f = FM[p.id]; out[p.id].form = f || null;
     if (f && f.done) out[p.id].ovr = Math.max(10, Math.min(100, Math.round(out[p.id].ovr + f.done)));
   }
@@ -522,10 +523,11 @@ function vPlayers() {
   const adm = isAdmin(), dev = isDev(), RT = getRT();
   return `<section class="card"><h2>Игроки клуба: ${players.length}</h2>
   ${adm ? `<div class="add"><input id="anp" maxlength="40" value="${val('anp', '')}" placeholder="Имя и фамилия нового игрока"><button class="btn" data-a="addpl">Добавить</button></div>
-  <p class="mute small">${dev ? 'Рейтинг видите только вы. Он считается по голосам и форме. Пока голосов нет, берётся стартовая оценка («старт»). ' : ''}«закреп.» — игрок всегда попадает в эту команду.</p>` : '<p class="mute small">Новые игроки добавляются сами, когда выбирают «Меня нет в списке».</p>'}
+  <p class="mute small">${dev ? 'Рейтинг видите только вы. Он считается по 6 навыкам из голосов, вашей оценке «вратарь» и форме. Пока голосов нет, берётся «старт». ' : ''}«закреп.» — игрок всегда попадает в эту команду.</p>` : '<p class="mute small">Новые игроки добавляются сами, когда выбирают «Меня нет в списке».</p>'}
   ${players.length ? `<ol class="plist ${adm ? 'pl2' : ''}">${players.map(p => { const r = RT[p.id]; return `<li><span>${esc(p.name)}${p.id === me ? ' <small class="mute">(вы)</small>' : ''}${dev ? ` <small class="mute">· ${r.n ? r.n + ' гол.' : 'нет голосов'}</small>` : ''}</span>
     ${adm ? `${dev ? `<b class="ovr" data-a="card" data-id="${esc(p.id)}">${r.ovr}</b>
-    <select class="base" data-base="${esc(p.id)}" aria-label="Стартовая оценка">${['', 3, 4, 5, 6, 7, 8, 9].map(x => `<option value="${x}"${String(p.base ?? '') === String(x) ? ' selected' : ''}>${x === '' ? 'старт' : 'старт ' + x}</option>`).join('')}</select>` : ''}
+    <select class="base" data-base="${esc(p.id)}" aria-label="Стартовая оценка">${['', 3, 4, 5, 6, 7, 8, 9].map(x => `<option value="${x}"${String(p.base ?? '') === String(x) ? ' selected' : ''}>${x === '' ? 'старт' : 'старт ' + x}</option>`).join('')}</select>
+    <select class="base" data-gk="${esc(p.id)}" aria-label="Вратарь">${['', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(x => `<option value="${x}"${String(okGk(p.gk) || '') === String(x) ? ' selected' : ''}>${x === '' ? 'вратарь' : 'вратарь ' + x}</option>`).join('')}</select>` : ''}
     ${fixBtn(p)}<button class="x" data-a="delpl" data-id="${esc(p.id)}" aria-label="Удалить">×</button>` : ''}</li>`; }).join('')}</ol>` : '<p class="mute">Пока пусто.</p>'}</section>`;
 }
 function gameForm(p, g) {
@@ -974,6 +976,7 @@ function cardModal(pid) {
   const P = plById(pid), r = getRT()[pid]; if (!P || !r) return;
   modal(`<div class="fcard"><div class="fo">${r.ovr}</div><div class="fn">${esc(P.name)}</div>
   ${r.sk ? `<div class="fsk">${SK.map((k, i) => `<div><span>${Math.round(r.sk[i] * 10)}</span><small>${k}</small></div>`).join('')}</div><p class="small">Голосов: ${r.n}</p>` : `<p class="small">Голосов пока нет. Рейтинг взят из стартовой оценки.</p>`}
+  <p class="small">Вратарь: <b>${okGk(P.gk) ? okGk(P.gk) * 10 : 'не оценён'}</b></p>
   ${r.form ? `<p class="small">Форма: <b>${r.form.done > 0 ? '+' : ''}${r.form.done}</b>${r.form.hist.length ? ' (' + r.form.hist.slice(0, 3).map(([k, v]) => `${MON[k % 12]} ${v > 0 ? '+' : ''}${v}`).join(', ') + ')' : ''}. В этом месяце набегает: ${r.form.cur > 0 ? '+' : ''}${r.form.cur}</p>` : ''}</div>
   <div class="row"><button class="btn" data-m="0">Закрыть</button></div>`, () => {});
 }
@@ -1204,6 +1207,7 @@ document.addEventListener('toggle', e => { if (e.target.classList && e.target.cl
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset && t.dataset.rec) return uploadRec(t);
+  if (t.dataset && t.dataset.gk) { const P = plById(t.dataset.gk); if (P) S.set(`clubs/${R.c}/players/${P.id}`, {...stripId(P), gk: t.value ? +t.value : null}).catch(() => toast('Нет доступа. Нужен PIN разработчика.')); return; }
   if (t.dataset && t.dataset.base) { const P = plById(t.dataset.base); if (P) S.set(`clubs/${R.c}/players/${P.id}`, {...stripId(P), base: t.value ? +t.value : null}).catch(() => toast('Нет доступа. Нужен PIN админа.')); return; }
   if (!t.id || !app.contains(t)) return;
   drafts[t.id] = t.value;
