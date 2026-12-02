@@ -69,7 +69,7 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid 
 .btn{font:inherit;font-weight:600;border:0;border-radius:12px;padding:10px 16px;min-height:44px;background:var(--ball);color:#1a0d00;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .btn.big{width:100%;font-size:19px;min-height:54px;margin-top:4px}
 .btn.ghost{background:transparent;color:inherit;border:1px solid currentColor}
-.btn.ok{background:var(--ok);color:#fff}.btn.kaspi{background:#f14635;color:#fff}.btn.danger{background:var(--bad);color:#fff;margin-top:10px}
+.btn.ok{background:var(--ok);color:#fff}.btn.kaspi{background:#f14635;color:#fff}.kp{display:flex;flex-direction:column;align-items:center;line-height:1.15}.kp small{white-space:nowrap;font-size:12px;font-weight:600;opacity:.95}.btn.danger{background:var(--bad);color:#fff;margin-top:10px}
 .btn.sm{min-height:38px;padding:6px 12px;font-size:15px}
 .btn.light{background:#fff;color:var(--court)}
 .lnk{background:none;border:0;color:var(--court);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;padding:8px;min-height:40px}
@@ -255,6 +255,7 @@ let mainClub = null, clubsLoaded = false, dbErr = '';
 let players = [], plOk = false, votes = [], vOk = false, me = null, rtCache = null, ctab = 'games';
 let games = [], game = null, gameOk = false, signups = [], sigOk = false, tab = null, unsubs = [], sel = null;
 let recOpen = false, setOpen = false, resFile = null;
+let nextSaid = null, endWhistleAt = 0;
 let sounds = {}, prevT = null, recBuf = {}, wake = null, autoStartTried = null;
 let drafts = {}, showNew = false, showPins = false, showSet = false, autoTried = null, audio = null, lastRem = null;
 const gPath = () => `clubs/${R.c}/games/${R.g}`;
@@ -483,9 +484,10 @@ function vHome() {
   <p class="mute small">Запомните PIN-коды: посмотреть их потом нельзя, можно только сменить.</p>
   <button class="btn big" data-a="mkclub">Создать клуб</button></section>`;
 }
-const PAY_DEF = 'https://qr.kaspi.kz/15271239534607881125127459202588788509449';
-const payUrl = () => { const u = (club && club.pay) || ''; return /^https:\/\/[^\s"'<>]+$/.test(u) ? u : PAY_DEF; };
-const payBtn = (sm) => `<a class="btn kaspi${sm ? ' sm' : ''}" href="${esc(payUrl())}" target="_blank" rel="noopener">Оплатить в Kaspi</a>`;
+const PHONE_DEF = '+7 778 800 00 60';
+const okPhone = u => /^\+?[\d\s()-]{10,20}$/.test(u || '');
+const payPhone = () => okPhone(club && club.phone) ? club.phone : PHONE_DEF;
+const payBtn = (sm) => `<button class="btn kaspi${sm ? ' sm' : ''}" data-a="copypay"><span class="kp">Kaspi перевод<small>${esc(payPhone())}</small></span></button>`;
 function vClub() {
   const T = [['games', 'Игры'], ['vote', 'Оценки'], ['players', 'Игроки', players.length]];
   return `<section class="hero"><h1>${esc(club.name)}</h1>
@@ -546,7 +548,7 @@ function gameForm(p, g) {
 }
 function pinsCard() {
   if (!setOpen) return `<section class="card"><button class="fold" data-a="setx">Настройки клуба <span>▸</span></button></section>`;
-  return `<section class="card"><button class="fold" data-a="setx">Настройки клуба <span>▾</span></button><div class="row"><button class="btn ghost" data-a="rename">Переименовать клуб</button><button class="btn ghost" data-a="payset">Ссылка оплаты</button></div><h2 style="margin-top:14px">PIN-коды</h2>${showPins
+  return `<section class="card"><button class="fold" data-a="setx">Настройки клуба <span>▾</span></button><div class="row"><button class="btn ghost" data-a="rename">Переименовать клуб</button><button class="btn ghost" data-a="payset">Номер для оплаты</button></div><h2 style="margin-top:14px">PIN-коды</h2>${showPins
     ? `<label>Новый PIN разработчика<input id="npd" inputmode="numeric" maxlength="8" value="${val('npd', '')}"></label><div class="two"><label>Новый PIN админа<input id="npa" inputmode="numeric" maxlength="8" value="${val('npa', '')}"></label><label>Новый PIN игрока<input id="nps" inputmode="numeric" maxlength="8" value="${val('nps', '')}"></label></div><label>Пароль для смены PIN<input id="npw" type="password" maxlength="40" autocomplete="off" value="${val('npw', '')}"></label><button class="btn" data-a="savepins">Сохранить</button> <button class="btn ghost" data-a="pins">Отмена</button>`
     : `<p class="mute small">PIN игрока — всем, кто ведёт матч. PIN админа — тем, кто управляет играми. PIN разработчика — только у вас.</p><button class="btn ghost" data-a="pins">Сменить PIN-коды</button>`}</section>`;
 }
@@ -869,9 +871,11 @@ function onGame(o, g) {
     }
     if (p.st === 'live' && m.st === 'done') {
       const A = g.teams[m.a].n, B = g.teams[m.b].n, x = cnt(m, 0), y = cnt(m, 1);
-      sfx('wf');
+      if (Date.now() - endWhistleAt > 6000) sfx('wf');
+      const said = nextSaid === m.id;
       setTimeout(async () => {
         await announce('end', {w: x > y ? A : y > x ? B : '', s: `${nw(Math.max(x, y))}-${nw(Math.min(x, y))}`});
+        if (said) return;
         const nx = g.brk && nm.find(z => z.id === g.brk.next && z.st === 'wait');
         if (nx) say(`Дальше играют ${g.teams[nx.a].n} и ${g.teams[nx.b].n}.`);
         else say('Это была последняя игра вечера. Спасибо всем!');
@@ -891,12 +895,13 @@ function timerEvents(live, t, rem) {
   if (!running || !p.running) return;
   const cross = s => p.rem > s && rem <= s;
   if (cross(60) && gmOf(game) * 60 > 70) { sfx('b2'); announce('minute'); }
-  if (cross(5)) announce('last');
-  for (const s of [3, 2, 1]) if (cross(s)) sfx('bp');
-  if (cross(0)) {
-    if (canScore()) finishMatch(live.id, true).catch(e => console.warn(e));
-    else sfx('wf');
+  if (cross(15) && gmOf(game) * 60 > 25) {
+    const nx = (game.matches || []).find(z => z.st === 'wait' && z.id !== live.id); nextSaid = live.id;
+    say(nx ? `Дальше играют ${game.teams[nx.a].n} и ${game.teams[nx.b].n}.` : 'Это последняя игра вечера.');
   }
+  if (cross(10)) announce('last');
+  if (cross(3)) { sfx('wf'); endWhistleAt = Date.now(); }
+  if (cross(0) && canScore()) finishMatch(live.id, true).catch(e => console.warn(e));
 }
 function startMatch(id) {
   return mut(g => {
@@ -914,7 +919,7 @@ function finishMatch(id, byTimer) {
     g.brk = {last: m.id, next: nx ? nx.id : null, until: Date.now() + chsOf(g) * 1000};
   });
 }
-const REC = [['start', 'Начало игры', 'потом голос назовёт команды'], ['minute', 'Осталась 1 минута', ''], ['last', 'Последняя атака (5 сек)', ''], ['goal', 'Гол', 'потом голос назовёт игрока'], ['end', 'Конец игры', 'потом голос назовёт счёт']];
+const REC = [['start', 'Начало игры', 'потом голос назовёт команды'], ['minute', 'Осталась 1 минута', ''], ['last', 'Последняя атака (10 сек)', ''], ['goal', 'Гол', 'потом голос назовёт игрока'], ['end', 'Конец игры', 'потом голос назовёт счёт']];
 function recCard() {
   if (!recOpen) return `<section class="card"><button class="fold" data-a="recx">Свои записи голоса <span>▸</span></button></section>`;
   return `<section class="card"><button class="fold" data-a="recx">Свои записи голоса <span>▾</span></button><p class="mute small">Запишите на телефон короткую фразу (до 10 секунд) и загрузите. Она будет звучать вместо голоса телефона.</p>
@@ -1040,10 +1045,10 @@ async function act(a, d) {
       return;
     }
     case 'payset': {
-      modal(`<h2>Ссылка на оплату</h2><p class="mute small">Ссылка из Kaspi QR (pay.kaspi.kz или qr.kaspi.kz). Пусто — стандартная.</p><input id="pyu" maxlength="200" value="${esc(club.pay || '')}" placeholder="${esc(PAY_DEF)}"><div class="row"><button class="btn" data-m="ok">Сохранить</button><button class="btn ghost" data-m="0">Отмена</button></div>`, async v => {
+      modal(`<h2>Номер для оплаты</h2><p class="mute small">На этот номер переводят деньги в Kaspi. Пусто — стандартный.</p><input id="pyu" inputmode="tel" maxlength="20" value="${esc(club.phone || '')}" placeholder="${esc(PHONE_DEF)}"><div class="row"><button class="btn" data-m="ok">Сохранить</button><button class="btn ghost" data-m="0">Отмена</button></div>`, async v => {
         if (v !== 'ok') return; const u = (document.getElementById('pyu').value || '').trim();
-        if (u && !/^https:\/\/[^\s"'<>]+$/.test(u)) return toast('Ссылка должна начинаться с https://');
-        try { await S.set(`clubs/${R.c}`, {...club, pay: u}); toast('Ссылка сохранена'); } catch (e) { toast('Не получилось: ' + (e.code || e.message)); }
+        if (u && !okPhone(u)) return toast('Введите номер, например +7 778 800 00 60');
+        try { await S.set(`clubs/${R.c}`, {...club, phone: u}); toast('Номер сохранён'); } catch (e) { toast('Не получилось: ' + (e.code || e.message)); }
       });
       return;
     }
@@ -1075,6 +1080,7 @@ async function act(a, d) {
     }
     case 'tab': tab = d.t; sel = null; return paint();
     case 'copy': return copy(d.u);
+    case 'copypay': { const n = payPhone(); try { await navigator.clipboard.writeText(n.replace(/[^\d+]/g, '')); toast('Номер скопирован. Kaspi → Переводы → по номеру телефона'); } catch (e) { modal(`<h2>Оплата за игру</h2><p>Kaspi перевод по номеру:</p><input value="${esc(n)}" readonly><div class="row"><button class="btn" data-m="0">Готово</button></div>`, () => {}); } return; }
     case 'pin': return pinModal();
     case 'logout': await S.del(`clubs/${R.c}/members/${S.uid}`); return toast('Вы вышли из режима PIN');
     case 'sign': {
