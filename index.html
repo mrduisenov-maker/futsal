@@ -255,7 +255,9 @@ let mainClub = null, clubsLoaded = false, dbErr = '';
 let players = [], plOk = false, votes = [], vOk = false, me = null, rtCache = null, ctab = 'games';
 let games = [], game = null, gameOk = false, signups = [], sigOk = false, tab = null, unsubs = [], sel = null;
 let recOpen = false, setOpen = false, resFile = null;
-let nextSaid = null, endWhistleAt = 0;
+let nextSaid = null, endWhistleAt = 0, tOff = 0, ownFin = null;
+const nowS = () => Date.now() + tOff;
+(async () => { try { const t0 = Date.now(); const r = await fetch(location.href.split('#')[0], {method: 'HEAD', cache: 'no-store'}); const t1 = Date.now(); const h = Date.parse(r.headers.get('date') || ''); if (h) { const off = h + 500 - (t0 + t1) / 2; if (Math.abs(off) > 1500) tOff = Math.round(off); } } catch (e) {} })();
 let sounds = {}, prevT = null, recBuf = {}, wake = null, autoStartTried = null;
 let drafts = {}, showNew = false, showPins = false, showSet = false, autoTried = null, audio = null, lastRem = null;
 const gPath = () => `clubs/${R.c}/games/${R.g}`;
@@ -598,7 +600,7 @@ function vTeams() {
   <section class="card">${adm ? `<p class="mute small">Чтобы поменять двух игроков местами, нажмите на одного, потом на другого.</p>${sel && sel.t != null ? '<button class="btn ghost sm" data-a="rmp">Убрать из команды</button>' : ''}${chips}` : ''}
   <div class="row">${adm ? '<button class="btn ghost" data-a="redraw">Перебросить заново</button>' : ''}<button class="btn ghost" data-a="anim">Показать жеребьёвку</button></div></section>`;
 }
-const remOf = (t, g) => t ? (t.end ? (t.end - Date.now()) / 1000 : t.left) : gmOf(g) * 60;
+const remOf = (t, g) => t ? (t.end ? (t.end - nowS()) / 1000 : t.left) : gmOf(g) * 60;
 const clockTxt = (t, g) => { const s = Math.max(0, Math.ceil(remOf(t, g))); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 function vLive(m) {
   const g = game, a = g.teams[m.a], b = g.teams[m.b], cs = canScore(), t = g.timer && g.timer.m === m.id ? g.timer : null;
@@ -638,7 +640,7 @@ function vBreak() {
   const T = i => g.teams[i] || {n: '?', c: '#888888'};
   const res = last ? `<div class="res"><span><i class="sw" style="--tc:${safeColor(T(last.a).c)}"></i>${esc(T(last.a).n)}</span><b class="big">${cnt(last, 0)} : ${cnt(last, 1)}</b><span>${esc(T(last.b).n)}<i class="sw" style="--tc:${safeColor(T(last.b).c)}"></i></span></div>` : '';
   if (!nx) return `<section class="board brk"><h2>Игра окончена</h2>${res}<div class="nx"><div class="teamsx">Все игры сыграны!</div><button class="btn" data-a="tab" data-t="table" style="margin-top:10px">Смотреть таблицу</button></div></section>`;
-  const rest = restOf(g, nx), wait = b.until > Date.now();
+  const rest = restOf(g, nx), wait = b.until > nowS();
   return `<section class="board brk"><h2>Игра окончена</h2>${res}
   <div class="nx"><div class="lbl">Следующая игра</div><div class="teamsx"><i class="sw" style="--tc:${safeColor(T(nx.a).c)}"></i>${esc(T(nx.a).n)} — ${esc(T(nx.b).n)}<i class="sw" style="--tc:${safeColor(T(nx.b).c)}"></i></div>
   ${rest.length ? `<div class="lbl">Отдыхают: ${esc(rest.join(', '))}</div>` : ''}</div>
@@ -749,6 +751,11 @@ let mcb = null;
 function modal(html, cb) { const m = document.getElementById('modal'); document.getElementById('mbox').innerHTML = html; m.hidden = false; mcb = cb; const f = m.querySelector('input'); if (f) { f.focus(); if (f.readOnly) f.select(); } }
 function closeModal(v) { document.getElementById('modal').hidden = true; const c = mcb; mcb = null; if (c) c(v); }
 function ask(text, yes) { return new Promise(ok => modal(`<p>${esc(text)}</p><div class="row"><button class="btn" data-m="1">${esc(yes || 'Да')}</button><button class="btn ghost" data-m="0">Отмена</button></div>`, v => ok(v === '1'))); }
+function fixModal(id) {
+  const m = game && findM(game, id); if (!m) return;
+  const T = i => game.teams[i] || {n: '?'}, side = s => `<div style="text-align:center"><b>${esc(T(s ? m.b : m.a).n)}</b><div style="font-size:34px;font-weight:800;margin:6px 0">${cnt(m, s)}</div><div class="row" style="justify-content:center"><button class="btn ghost sm" data-a="fixg" data-id="${esc(id)}" data-s="${s}" data-op="-">−</button><button class="btn sm" data-a="fixg" data-id="${esc(id)}" data-s="${s}" data-op="+">+</button></div></div>`;
+  modal(`<h2>Исправить счёт</h2><p class="mute small">Текущий матч и таймер не меняются.</p><div class="two">${side(0)}${side(1)}</div><div class="row"><button class="btn" data-m="0">Готово</button></div>`, () => {});
+}
 async function copy(u) {
   try { await navigator.clipboard.writeText(u); toast('Ссылка скопирована'); }
   catch (e) { modal(`<p>Скопируйте ссылку:</p><input value="${esc(u)}" readonly><div class="row"><button class="btn" data-m="0">Готово</button></div>`, () => {}); }
@@ -901,14 +908,14 @@ function timerEvents(live, t, rem) {
   }
   if (cross(10)) announce('last');
   if (cross(3)) { sfx('wf'); endWhistleAt = Date.now(); }
-  if (cross(0) && canScore()) finishMatch(live.id, true).catch(e => console.warn(e));
+  if (cross(0) && canScore() && (!t.by || t.by === S.uid)) finishMatch(live.id, true).catch(e => console.warn(e));
 }
 function startMatch(id) {
   return mut(g => {
     const m = findM(g, id); if (!m || m.st !== 'wait') return false;
     g.matches.forEach(x => { if (x.st === 'live') x.st = 'done'; });
     m.st = 'live'; g.brk = null;
-    g.timer = {m: m.id, end: Date.now() + gmOf(g) * 60000 + 600, left: gmOf(g) * 60};
+    g.timer = {m: m.id, end: nowS() + gmOf(g) * 60000 + 600, left: gmOf(g) * 60, by: S.uid};
   });
 }
 function finishMatch(id, byTimer) {
@@ -916,7 +923,7 @@ function finishMatch(id, byTimer) {
     const m = findM(g, id); if (!m || m.st !== 'live') return false;
     m.st = 'done'; if (g.timer && g.timer.m === m.id) g.timer = null;
     const nx = g.matches.find(x => x.st === 'wait');
-    g.brk = {last: m.id, next: nx ? nx.id : null, until: Date.now() + chsOf(g) * 1000};
+    g.brk = {last: m.id, next: nx ? nx.id : null, until: nowS() + chsOf(g) * 1000, by: S.uid};
   });
 }
 const REC = [['start', 'Начало игры', 'потом голос назовёт команды'], ['minute', 'Осталась 1 минута', ''], ['last', 'Последняя атака (10 сек)', ''], ['goal', 'Гол', 'потом голос назовёт игрока'], ['end', 'Конец игры', 'потом голос назовёт счёт']];
@@ -1001,7 +1008,10 @@ function pickManyModal() {
 }
 
 /* ---------- действия ---------- */
-const mut = fn => S.tx(gPath(), g => { if (!g) return null; const c = JSON.parse(JSON.stringify(g)); return fn(c) === false ? null : c; });
+const mut = fn => {
+  if (!S.local && game) { try { const c = JSON.parse(JSON.stringify(game)); if (fn(c) !== false) { const o = game; game = c; onGame(o, c); render(); } } catch (e) { console.warn(e); } }
+  return S.tx(gPath(), g => { if (!g) return null; const c = JSON.parse(JSON.stringify(g)); return fn(c) === false ? null : c; });
+};
 const findM = (g, id) => (g.matches || []).find(m => m.id === id);
 function readForm(p) {
   const q = k => document.getElementById(p + k).value;
@@ -1150,9 +1160,9 @@ async function act(a, d) {
     }
     case 'rmp': { const s0 = sel; sel = null; if (!s0 || s0.t == null) return paint(); return mut(g => { g.teams[s0.t].p.splice(s0.i, 1); }); }
     case 'mstart': return startMatch(d.id);
-    case 'tgo': return mut(g => { const t = g.timer && g.timer.m === d.id ? g.timer : {m: d.id, left: gmOf(g) * 60}; g.timer = {m: d.id, end: Date.now() + Math.max(0, t.left) * 1000, left: t.left}; });
-    case 'tpause': return mut(g => { const t = g.timer; if (!t || !t.end) return false; t.left = Math.max(0, Math.round((t.end - Date.now()) / 1000)); t.end = null; });
-    case 'tplus': return mut(g => { const t = g.timer; if (!t) return false; if (t.end) t.end = Math.max(t.end, Date.now()) + 60000; else t.left = Math.max(0, t.left) + 60; });
+    case 'tgo': return mut(g => { const t = g.timer && g.timer.m === d.id ? g.timer : {m: d.id, left: gmOf(g) * 60}; g.timer = {m: d.id, end: nowS() + Math.max(0, t.left) * 1000, left: t.left, by: S.uid}; });
+    case 'tpause': return mut(g => { const t = g.timer; if (!t || !t.end) return false; t.left = Math.max(0, Math.round((t.end - nowS()) / 1000)); t.end = null; });
+    case 'tplus': return mut(g => { const t = g.timer; if (!t) return false; if (t.end) t.end = Math.max(t.end, nowS()) + 60000; else t.left = Math.max(0, t.left) + 60; });
     case 'mfinish': return finishMatch(d.id);
     case 'snd': {
       const on = !soundOn(); ls.set('futsal-sound', on);
@@ -1178,10 +1188,10 @@ async function act(a, d) {
       return;
     }
     case 'recdel': if (await ask('Удалить эту запись? Вместо неё будет голос телефона.', 'Удалить')) await S.del(`clubs/${R.c}/sounds/${d.k}`); return;
-    case 'mreopen': if (!(await ask('Открыть эту игру, чтобы исправить счёт?', 'Открыть'))) return;
-      return mut(g => { g.matches.forEach(x => { if (x.st === 'live') x.st = 'done'; }); const m = findM(g, d.id); if (!m) return false; m.st = 'live'; g.timer = null; g.brk = null; });
+    case 'mreopen': return fixModal(d.id);
+    case 'fixg': { mut(g => { const m = findM(g, d.id); if (!m) return false; if (d.op === '+') m.goals.push({tm: +d.s, p: ''}); else { for (let i = m.goals.length - 1; i >= 0; i--) if (m.goals[i].tm === +d.s) { m.goals.splice(i, 1); return; } return false; } }).catch(e => { console.warn(e); toast('Не сохранилось — проверьте интернет'); }); return fixModal(d.id); }
     case 'goal': {
-      await mut(g => { const m = findM(g, d.id); if (!m || m.st !== 'live') return false; m.goals.push({tm: +d.s, p: d.p || ''}); });
+      mut(g => { const m = findM(g, d.id); if (!m || m.st !== 'live') return false; m.goals.push({tm: +d.s, p: d.p || ''}); }).catch(e => { console.warn(e); toast('Гол не сохранился — проверьте интернет'); });
       return toast(d.p ? `Гол! ${d.p}` : 'Гол!');
     }
     case 'mundo': return mut(g => { const m = findM(g, d.id); if (!m || !m.goals.length) return false; m.goals.pop(); });
@@ -1236,7 +1246,7 @@ document.addEventListener('keydown', e => {
 
 /* ---------- каждую полсекунды: таймеры и авто-жеребьёвка ---------- */
 setInterval(() => {
-  const now = Date.now();
+  const now = nowS();
   document.querySelectorAll('[data-cd]').forEach(e => { e.textContent = left(+e.dataset.cd - now); });
   if (game && R.g && game.status === 'reg' && sigOk && plOk && vOk && now >= game.drawAt && signups.length >= 4 && autoTried !== R.g + game.drawAt) {
     autoTried = R.g + game.drawAt; doDraw(true).catch(err => console.warn(err));
@@ -1251,7 +1261,8 @@ setInterval(() => {
     const live = (game.matches || []).find(m => m.st === 'live');
     const t = game.timer && live && game.timer.m === live.id ? game.timer : null;
     timerEvents(live, t, remOf(t, game));
-    if (!live && game.auto && game.brk && game.brk.next && canScore() && now >= game.brk.until && autoStartTried !== game.brk.until) {
+    if (live && t && t.end && canScore() && remOf(t, game) <= -5 && ownFin !== live.id) { ownFin = live.id; finishMatch(live.id, true).catch(e => console.warn(e)); }
+    if (!live && game.auto && game.brk && game.brk.next && canScore() && now >= game.brk.until + (game.brk.by && game.brk.by !== S.uid ? 5000 : 0) && autoStartTried !== game.brk.until) {
       autoStartTried = game.brk.until; startMatch(game.brk.next).catch(e => console.warn(e));
     }
   }
