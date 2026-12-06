@@ -16,6 +16,12 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0f1b3d">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
+<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
+<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
+<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <script>
 /* ===== НАСТРОЙКИ FIREBASE =====
@@ -228,16 +234,16 @@ async function fireStore(cfg) {
   const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('нет связи с ' + src)); document.head.appendChild(s); });
   const B = 'https://www.gstatic.com/firebasejs/10.12.2/';
   await load(B + 'firebase-app-compat.js');
-  await load(B + 'firebase-auth-compat.js');
-  await load(B + 'firebase-firestore-compat.js');
+  await Promise.all([load(B + 'firebase-auth-compat.js'), load(B + 'firebase-firestore-compat.js')]);
   firebase.initializeApp(cfg);
+  const db = firebase.firestore();
+  try { await db.enablePersistence({synchronizeTabs: true}); } catch (e) { console.warn('cache off', e && e.code); }
   const auth = firebase.auth();
   await new Promise(ok => { const u = auth.onAuthStateChanged(() => { u(); ok(); }); });
-  if (!auth.currentUser) await auth.signInAnonymously();
-  await auth.currentUser.getIdToken();
+  if (!auth.currentUser) { await auth.signInAnonymously(); await auth.currentUser.getIdToken(); }
+  else auth.currentUser.getIdToken().catch(() => {});
   const uid0 = auth.currentUser.uid;
   auth.onAuthStateChanged(u => { if (u && u.uid !== uid0) location.reload(); if (!u) auth.signInAnonymously().catch(() => {}); });
-  const db = firebase.firestore();
   const d = p => db.doc(p);
   return { local: false, uid: auth.currentUser.uid,
     async get(p) { const s = await d(p).get(); return s.exists ? s.data() : null; },
