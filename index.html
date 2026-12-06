@@ -630,6 +630,7 @@ function vSound() {
 }
 let vOpen = false;
 function vVoice() {
+  if (!VOICE) return '';
   const l = ruVoices(), cur = ruVoice ? ruVoice.voiceURI : '', best = l.length ? vRank(l[0]) : 0;
   const rate = +ls.get('futsal-rate', 1), pitch = +ls.get('futsal-pitch', 1);
   return `<details class="vset" style="width:100%"${vOpen ? ' open' : ''}><summary class="small" style="cursor:pointer;min-height:40px;padding-top:8px">Настройки голоса</summary>
@@ -795,8 +796,9 @@ const vLabel = v => `${v.name}${vRank(v) === 3 ? ' — премиум' : vRank(v
 function ruVoices() { try { return speechSynthesis.getVoices().filter(x => /^ru/i.test(x.lang)).sort((a, b) => vRank(b) - vRank(a) || a.name.localeCompare(b.name)); } catch (e) { return []; } }
 function pickVoice() { const l = ruVoices(), want = ls.get('futsal-voice', ''); ruVoice = l.find(v => v.voiceURI === want) || l[0] || null; }
 try { speechSynthesis.onvoiceschanged = () => { pickVoice(); if (tab === 'games') render(); }; pickVoice(); } catch (e) {}
+const VOICE = false; // голос выключен: остаются только свистки
 function say(text) {
-  if (!soundOn() || !text) return;
+  if (!VOICE || !soundOn() || !text) return;
   try { if (speechSynthesis.paused) speechSynthesis.resume(); const u = new SpeechSynthesisUtterance(text); u.lang = 'ru-RU'; if (ruVoice) u.voice = ruVoice; u.rate = +ls.get('futsal-rate', 1); u.pitch = +ls.get('futsal-pitch', 1); u.volume = 1; speechSynthesis.speak(u); } catch (e) {}
 }
 /* Звуки делаем как обычные аудиофайлы (WAV): так они играют и в беззвучном режиме iPhone */
@@ -870,7 +872,7 @@ const PH = {
 };
 const TAIL = {start: v => `${v.a} и ${v.b}.`, goal: v => `${v.p}!`, end: v => v.w ? `${v.w} побеждают, ${v.s}!` : `Ничья, ${v.s}.`};
 async function announce(kind, v) {
-  if (!soundOn()) return;
+  if (!VOICE || !soundOn()) return;
   if (sounds[kind] && await playRec(kind)) { if (TAIL[kind]) say(TAIL[kind](v || {})); }
   else say(PH[kind](v || {}));
 }
@@ -938,6 +940,7 @@ function finishMatch(id, byTimer) {
 }
 const REC = [['start', 'Начало игры', 'потом голос назовёт команды'], ['minute', 'Осталась 1 минута', ''], ['last', 'Последняя атака (10 сек)', ''], ['goal', 'Гол', 'потом голос назовёт игрока'], ['end', 'Конец игры', 'потом голос назовёт счёт']];
 function recCard() {
+  if (!VOICE) return '';
   if (!recOpen) return `<section class="card"><button class="fold" data-a="recx">Свои записи голоса <span>▸</span></button></section>`;
   return `<section class="card"><button class="fold" data-a="recx">Свои записи голоса <span>▾</span></button><p class="mute small">Запишите на телефон короткую фразу (до 10 секунд) и загрузите. Она будет звучать вместо голоса телефона.</p>
   ${REC.map(([k, t, h]) => `<div class="recrow"><span><b>${t}</b><br><small class="mute">${sounds[k] ? 'своя запись' : 'голос телефона'}${h ? ' · ' + h : ''}</small></span>
@@ -1192,8 +1195,8 @@ async function act(a, d) {
       setTimeout(() => { if (sndErr) toast('Свисток не проигрался (' + sndErr + '). Откройте сайт в Safari, а не в приложении.'); }, 1000);
       const hasTTS = 'speechSynthesis' in window;
       setTimeout(() => say('Проверка звука. Последняя атака!'), 1100);
-      [4500, 5500, 6500].forEach(ms => setTimeout(() => sfx('bp'), ms));
-      if (!hasTTS) toast('Свисток есть, но этот браузер не умеет говорить голосом. Откройте сайт в Safari или Chrome.');
+      if (VOICE) [4500, 5500, 6500].forEach(ms => setTimeout(() => sfx('bp'), ms)); else setTimeout(() => sfx('wf'), 1800);
+      if (!VOICE) {} else if (!hasTTS) toast('Свисток есть, но этот браузер не умеет говорить голосом. Откройте сайт в Safari или Chrome.');
       else setTimeout(() => { pickVoice(); if (!ruVoice) toast('Нет русского голоса в телефоне. Будет только свисток или свои записи.'); }, 1500);
       return;
     }
