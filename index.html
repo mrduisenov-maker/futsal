@@ -608,10 +608,26 @@ function vTeams() {
 }
 const remOf = (t, g) => t ? (t.end ? (t.end - nowS()) / 1000 : t.left) : gmOf(g) * 60;
 const clockTxt = (t, g) => { const s = Math.max(0, Math.ceil(remOf(t, g))); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+/* добор: если в команде меньше игроков, берём одного из отдыхающих — по очереди */
+function addCands(g, m) {
+  const ms = g.matches || [], done = ms.filter(x => x.st === 'done'), cntAdd = {};
+  ms.forEach(x => { if (x.add && x.add.id) cntAdd[x.add.id] = (cntAdd[x.add.id] || 0) + 1; });
+  const streak = ti => { let k = 0; for (let i = done.length - 1; i >= 0 && done[i].a !== ti && done[i].b !== ti; i--) k++; return k; };
+  const out = [];
+  (g.teams || []).forEach((t, ti) => { if (ti === m.a || ti === m.b) return; const sk = streak(ti); (t.p || []).forEach(p => out.push({id: p.id, name: p.name, n: cntAdd[p.id] || 0, sk})); });
+  return out.sort((x, y) => x.n - y.n || y.sk - x.sk || String(x.id).localeCompare(String(y.id)));
+}
 function vLive(m) {
   const g = game, a = g.teams[m.a], b = g.teams[m.b], cs = canScore(), t = g.timer && g.timer.m === m.id ? g.timer : null;
-  const side = (tm, team) => `<div class="side" style="--tc:${safeColor(team.c)}"><b class="tn">${esc(team.n)}</b><b class="big">${cnt(m, tm)}</b>
-    ${cs ? `<div class="goals">${team.p.map(p => `<button class="gbtn" data-a="goal" data-id="${esc(m.id)}" data-s="${tm}" data-p="${esc(p.name)}">${esc(p.name)}</button>`).join('')}<button class="gbtn anon" data-a="goal" data-id="${esc(m.id)}" data-s="${tm}" data-p="">гол без автора</button></div>` : ''}</div>`;
+  const short = tm => { const x = (tm ? b : a).p.length, y = (tm ? a : b).p.length; return x < y; };
+  const ad = m.add && m.add.id ? m.add : null, sug = cs && !ad && (short(0) || short(1)) ? addCands(g, m)[0] : null;
+  const addBlock = tm => {
+    if (ad && ad.tm === tm) return `<p class="small" style="margin:6px 0">+ добор: <b>${esc(ad.name)}</b>${cs ? ` <button class="chip" data-a="addx" data-id="${esc(m.id)}">убрать</button>` : ''}</p>`;
+    if (sug && short(tm)) return `<div class="row" style="margin:6px 0;gap:6px"><button class="chip" data-a="addset" data-id="${esc(m.id)}" data-s="${tm}" data-pid="${esc(sug.id)}" data-pn="${esc(sug.name)}">+ Добор: ${esc(sug.name)}</button><button class="chip" data-a="addpick" data-id="${esc(m.id)}" data-s="${tm}">другой</button></div>`;
+    return '';
+  };
+  const side = (tm, team) => `<div class="side" style="--tc:${safeColor(team.c)}"><b class="tn">${esc(team.n)}</b><b class="big">${cnt(m, tm)}</b>${addBlock(tm)}
+    ${cs ? `<div class="goals">${team.p.concat(ad && ad.tm === tm ? [{name: ad.name}] : []).map(p => `<button class="gbtn" data-a="goal" data-id="${esc(m.id)}" data-s="${tm}" data-p="${esc(p.name)}">${esc(p.name)}</button>`).join('')}<button class="gbtn anon" data-a="goal" data-id="${esc(m.id)}" data-s="${tm}" data-p="">гол без автора</button></div>` : ''}</div>`;
   const last = (m.goals || []).slice(-3).reverse();
   return `<section class="board"><h2>Идёт игра</h2><div class="clock" data-clock>${clockTxt(t, g)}</div>
   ${cs ? `<div class="row ctl">${t && t.end ? '<button class="btn" data-a="tpause">Пауза</button>' : `<button class="btn" data-a="tgo" data-id="${esc(m.id)}">${t ? 'Продолжить' : 'Старт таймера'}</button>`}<button class="btn ghost" data-a="tplus">+1 мин</button><button class="btn ghost" data-a="mundo" data-id="${esc(m.id)}">↶ отменить гол</button><button class="btn ok" data-a="mfinish" data-id="${esc(m.id)}">Завершить игру</button></div>
@@ -623,7 +639,7 @@ const soundOn = () => ls.get('futsal-sound', false);
 const restOf = (g, m) => (g.teams || []).map((t, i) => i).filter(i => i !== m.a && i !== m.b).map(i => g.teams[i].n);
 function vSound() {
   const on = soundOn(), g = game;
-  return `<section class="card snd"><span class="small">${on ? 'Свисток и голос играют на этом телефоне.' : 'Включите на телефоне, который стоит у колонки.'}<br><span class="mute">Беззвучный режим на телефоне нужно выключить.</span></span>
+  return `<section class="card snd"><span class="small">${on ? 'Свисток играет на этом телефоне.' : 'Включите только на одном телефоне — у поля.'}<br><span class="mute">Беззвучный режим на телефоне нужно выключить.</span></span>
   <button class="tgl ${on ? 'on' : ''}" data-a="snd">Звук: ${on ? 'вкл' : 'выкл'}</button><button class="tgl" data-a="sndtest">Проверить звук</button>
   ${canScore() ? `<button class="tgl ${g.auto ? 'on' : ''}" data-a="auto">Авто-старт: ${g.auto ? 'вкл' : 'выкл'}</button>` : ''}
   ${on ? vVoice() : ''}</section>`;
@@ -1202,6 +1218,10 @@ async function act(a, d) {
     }
     case 'recdel': if (await ask('Удалить эту запись? Вместо неё будет голос телефона.', 'Удалить')) await S.del(`clubs/${R.c}/sounds/${d.k}`); return;
     case 'mreopen': return fixModal(d.id);
+    case 'addset': { if (!document.getElementById('modal').hidden) closeModal(); mut(g => { const m = findM(g, d.id); if (!m || m.st !== 'live') return false; m.add = {tm: +d.s, id: d.pid, name: d.pn}; }).catch(e => { console.warn(e); toast('Не сохранилось — проверьте интернет'); }); return; }
+    case 'addx': mut(g => { const m = findM(g, d.id); if (!m) return false; m.add = null; }).catch(e => console.warn(e)); return;
+    case 'addpick': { const m = findM(game, d.id); if (!m) return; const L = addCands(game, m);
+      modal(`<h2>Кто идёт на добор?</h2><p class="mute small">Сверху — кто реже был на доборе и дольше отдыхает.</p><div style="display:flex;flex-wrap:wrap;gap:6px">${L.map(p => `<button class="chip" data-a="addset" data-id="${esc(m.id)}" data-s="${esc(d.s)}" data-pid="${esc(p.id)}" data-pn="${esc(p.name)}">${esc(p.name)}${p.n ? ` · ${p.n}` : ''}</button>`).join('')}</div><div class="row"><button class="btn ghost" data-m="0">Отмена</button></div>`, () => {}); return; }
     case 'fixg': { mut(g => { const m = findM(g, d.id); if (!m) return false; if (d.op === '+') m.goals.push({tm: +d.s, p: d.p || ''}); else if (d.op === 'x') { const i = +d.i, x = m.goals[i]; if (!x || x.tm !== +d.s) return false; m.goals.splice(i, 1); } else return false; }).catch(e => { console.warn(e); toast('Не сохранилось — проверьте интернет'); }); return fixModal(d.id); }
     case 'goal': {
       mut(g => { const m = findM(g, d.id); if (!m || m.st !== 'live') return false; m.goals.push({tm: +d.s, p: d.p || ''}); }).catch(e => { console.warn(e); toast('Гол не сохранился — проверьте интернет'); });
