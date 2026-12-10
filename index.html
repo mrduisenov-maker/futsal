@@ -1192,7 +1192,9 @@ async function act(a, d) {
     case 'tgo': return mut(g => { const t = g.timer && g.timer.m === d.id ? g.timer : {m: d.id, left: gmOf(g) * 60}; g.timer = {m: d.id, end: nowS() + Math.max(0, t.left) * 1000, left: t.left, by: S.uid}; });
     case 'tpause': return mut(g => { const t = g.timer; if (!t || !t.end) return false; t.left = Math.max(0, Math.round((t.end - nowS()) / 1000)); t.end = null; });
     case 'tplus': return mut(g => { const t = g.timer; if (!t) return false; if (t.end) t.end = Math.max(t.end, nowS()) + 60000; else t.left = Math.max(0, t.left) + 60; });
-    case 'mfinish': return finishMatch(d.id);
+    case 'mfinish': { const t = game.timer && game.timer.m === d.id ? game.timer : null, r = Math.max(0, Math.ceil(remOf(t, game)));
+      if (r > 10 && !(await ask(`Осталось ${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}. Точно завершить матч?`, 'Завершить'))) return;
+      return finishMatch(d.id); }
     case 'snd': {
       const on = !soundOn(); ls.set('futsal-sound', on);
       if (on) { unlockAudio(); pickVoice(); setTimeout(() => sfx('wr'), 150); say('Звук включён'); keepAwake(); }
